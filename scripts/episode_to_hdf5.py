@@ -150,7 +150,7 @@ def nearest_idx(stream_ts, grid_ts):
 
 
 def read_meta(folder):
-    """Pulls seed/mode/color_bin_mapping/success from arm_left_meta.csv if present."""
+    """Pulls seed/mode/color_bin_mapping/grid_index/repeat_index/success from arm_left_meta.csv if present."""
     out = {}
     mpath = os.path.join(folder, "arm_left_meta.csv")
     if not os.path.exists(mpath):
@@ -166,6 +166,11 @@ def read_meta(folder):
             out["seed"] = d.get("seed", "")
             out["mode"] = d.get("mode", "")
             out["color_bin_mapping"] = d.get("color_bin_mapping", "")
+            for k in ("grid_index", "repeat_index"):
+                if d.get(k, "").strip():
+                    out[k] = int(d[k])
+                else:
+                    out.pop(k, None)
         if d.get("event") == "episode_end":
             out["success"] = d.get("color_bin_mapping", "")
     return out

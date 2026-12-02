@@ -110,6 +110,8 @@ private:
         int                       seed = 0;
         int                       mode = 0;
         std::string               color_bin_mapping;
+        int                       grid_index   = -1;
+        int                       repeat_index = -1;
         std::vector<SpawnedObject> objects;
         std::vector<SpawnedObject> parked;
 #ifndef WITH_FRANKA

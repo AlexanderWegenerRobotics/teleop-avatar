@@ -3,6 +3,8 @@ UDP server that randomizes (or replays) object spawns per episode for the Avatar
 msgpack protocol: {"type": "request_episode_config"} -> {seed, mode (0 uni, 1 bi), color_bin_mapping, objects, lighting}
 spawn modes: random (sorting) | fixed (task-config poses, scale 1.0, sends quat)
            | scatter (FMB: collision-free random poses at scale 1.0, plus 0-N spare parts)
+           | grid (explicit ordered pose list from --grid-file, each served --repeat times;
+                   reply also carries grid_index / repeat_index)
 spares: role=object entries with `spare: true` in the task config. Their task-config pose is
         the parking pose (under the table); unused spares are sent in "parked".
 """
@@ -15,6 +17,7 @@ import math
 import random
 import socket
 import sys
+import time
 from pathlib import Path
 
 import msgpack
@@ -39,9 +42,12 @@ DEFAULT_SPAWN = {
     "mode":            "random",   # "random" | "fixed"
 }
 
-SPAWN_MODES = ("random", "fixed", "scatter")
+SPAWN_MODES = ("random", "fixed", "scatter", "grid")
 
 MODE_WEIGHTS = {0: 0.5, 1: 0.5}
+
+PARK_ORIGIN = (0.40, -0.15, 0.05)
+PARK_STEP_Y = 0.15
 
 LIGHT_TARGET         = (0.8, 0.0, 0.72)
 LIGHT_MAIN_DIST      = (1.2, 1.5)
@@ -341,6 +347,138 @@ def sample_episode(all_objects, bin_mapping, bin_positions, n_objects, spawn, rn
     }
 
 
+def _grid_item(item, where, object_names):
+    name = item.get("object")
+    if name not in object_names:
+        raise ValueError(f"{where}: unknown object {name!r} (role=object names: {sorted(object_names)})")
+    pos = item.get("position")
+    if not isinstance(pos, (list, tuple)) or len(pos) != 3:
+        raise ValueError(f"{where}: position must be [x, y, z], got {pos!r}")
+    return {
+        "object":   name,
+        "position": [float(c) for c in pos],
+        "yaw":      float(item.get("yaw", 0.0)),
+        "scale":    float(item.get("scale", 1.0)),
+    }
+
+
+def load_grid(path: Path, object_names) -> tuple[list, dict]:
+    """Grid file (yaml or json): a list of entries, or a mapping with `entries:` and optional `park:`.
+    An entry is one object {object, position, yaw, scale}, a list of those, or {objects: [...]}.
+    `park:` maps object name -> [x, y, z] for bodies not used by an entry."""
+    with open(path) as f:
+        data = yaml.safe_load(f)
+    park_raw = {}
+    if isinstance(data, dict):
+        entries = data.get("entries")
+        park_raw = data.get("park") or {}
+    else:
+        entries = data
+    if not entries:
+        raise ValueError(f"{path}: no grid entries")
+
+    cells = []
+    for i, entry in enumerate(entries):
+        if isinstance(entry, list):
+            items = entry
+        elif isinstance(entry, dict) and "objects" in entry:
+            items = entry["objects"]
+        else:
+            items = [entry]
+        cell = [_grid_item(it, f"{path} entry {i}", object_names) for it in items]
+        names = [c["object"] for c in cell]
+        if len(set(names)) != len(names):
+            raise ValueError(f"{path} entry {i}: object listed twice: {names}")
+        cells.append(cell)
+
+    park = {}
+    for name, pos in park_raw.items():
+        if name not in object_names or len(pos) != 3:
+            raise ValueError(f"{path} park: bad entry {name!r}: {pos!r}")
+        park[name] = [float(c) for c in pos]
+    return cells, park
+
+
+def fixed_lighting(lighting_seed: int) -> dict:
+    return sample_lighting(random.Random(lighting_seed))
+
+
+def grid_episode(cell, defs_by_name, bin_mapping, park, lighting, rng):
+    """Entry objects at their grid poses; every other role=object body parked so nothing
+    is left where the previous episode put it."""
+    used = {c["object"] for c in cell}
+    objects = []
+    for c in cell:
+        d = defs_by_name[c["object"]]
+        x, y, z = c["position"]
+        q = scatter_spawn.quat_mul(scatter_spawn.yaw_quat(c["yaw"]), d["default_quat"] or [1.0, 0.0, 0.0, 0.0])
+        objects.append({
+            "name":       d["name"],
+            "color":      d["color"],
+            "model_path": d["model_path"],
+            "x": x, "y": y, "z": z,
+            "yaw":   c["yaw"],
+            "scale": c["scale"],
+            "quat":  q,
+        })
+
+    parked, k = [], 0
+    for name, d in defs_by_name.items():
+        if name in used:
+            continue
+        if name in park:
+            px, py, pz = park[name]
+        elif d["spare"] and d["default_pos"] is not None:
+            px, py, pz = d["default_pos"]
+        else:
+            px, py, pz = PARK_ORIGIN[0], PARK_ORIGIN[1] + PARK_STEP_Y * k, PARK_ORIGIN[2]
+            k += 1
+        parked.append({
+            "name": d["name"], "color": d["color"], "model_path": d["model_path"],
+            "x": px, "y": py, "z": pz, "yaw": 0.0, "scale": 1.0,
+            "quat": d["default_quat"] or [1.0, 0.0, 0.0, 0.0],
+        })
+
+    return {
+        "mode":              _sample_mode(rng),
+        "color_bin_mapping": json.dumps(bin_mapping),
+        "objects":           objects,
+        "parked":            parked,
+        "lighting":          lighting if lighting is not None else sample_lighting(rng),
+    }
+
+
+class ServedLog:
+    """Server-side record of every grid config, joinable to episode folders by seed."""
+
+    FIELDS = ("wall_time", "seed", "grid_index", "repeat_index", "objects")
+
+    def __init__(self, path):
+        self.f = None
+        if path:
+            path = Path(path)
+            new = not path.exists()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.f = open(path, "a", newline="")
+            self.w = csv.writer(self.f, delimiter=";")
+            if new:
+                self.w.writerow(self.FIELDS)
+                self.f.flush()
+
+    def write(self, episode):
+        if not self.f:
+            return
+        objs = [[o["name"], round(o["x"], 4), round(o["y"], 4), round(o["z"], 4), round(o["yaw"], 4)]
+                for o in episode["objects"]]
+        self.w.writerow([f"{time.time():.3f}", episode["seed"], episode["grid_index"],
+                         episode["repeat_index"], json.dumps(objs)])
+        self.f.flush()
+
+    def close(self):
+        if self.f:
+            self.f.close()
+
+
 # replay: serve a recorded episode's scene instead of a random one
 # scene.csv is per session, so rows are filtered by the episode's seed
 
@@ -438,7 +576,8 @@ def build_model_paths(sim_cfg: dict) -> dict:
 
 
 def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=True,
-        spawn_mode_override=None):
+        spawn_mode_override=None, grid_file=None, grid_repeat=1, randomize_lighting=False,
+        lighting_seed=0, served_log=None):
     sim_cfg, spawn = resolve_merged_config(sim_config_path)
     base_dir       = Path(sim_config_path).parent
     defs           = build_object_defs(sim_cfg, base_dir)
@@ -466,6 +605,29 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
             sys.exit(1)
         if len(obstacles) == 0:
             log.warning("scatter: no board/fixture/bin obstacles found")
+
+    grid_cells, grid_park, grid_lighting = [], {}, None
+    if spawn_mode == "grid":
+        if not grid_file:
+            log.error("spawn mode 'grid' needs --grid-file")
+            sys.exit(1)
+        if grid_repeat < 1:
+            log.error("--repeat must be >= 1")
+            sys.exit(1)
+        try:
+            grid_cells, grid_park = load_grid(Path(grid_file), {o["name"] for o in defs})
+        except Exception as e:
+            log.error("Cannot load grid file %s: %s", grid_file, e)
+            sys.exit(1)
+        grid_lighting = None if randomize_lighting else fixed_lighting(lighting_seed)
+        log.info("GRID MODE: %d cell(s) x %d repeat(s) = %d episodes, %s, lighting %s.",
+                 len(grid_cells), grid_repeat, len(grid_cells) * grid_repeat,
+                 "looping" if replay_loop else "then exit",
+                 "randomized" if randomize_lighting else f"fixed (lighting seed {lighting_seed})")
+    elif grid_file:
+        log.warning("--grid-file ignored: spawn mode is %r, not 'grid'", spawn_mode)
+    defs_by_name = {o["name"]: o for o in defs}
+    served_log_w = ServedLog(served_log if spawn_mode == "grid" else None)
 
     # replay mode: one recorded scene per request
     replay_queue = []
@@ -528,6 +690,20 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
                     served += 1
                     log.info("REPLAY %d/%d -> episode %s",
                              ((served - 1) % len(replay_queue)) + 1, len(replay_queue), label)
+                elif spawn_mode == "grid":
+                    n_total = len(grid_cells) * grid_repeat
+                    k       = served % n_total
+                    gi, ri  = divmod(k, grid_repeat)
+                    seed    = random.randint(0, 2**31 - 1)
+                    rng     = random.Random(seed)
+                    episode = grid_episode(grid_cells[gi], defs_by_name, bin_mapping,
+                                           grid_park, grid_lighting, rng)
+                    episode["seed"]         = seed
+                    episode["grid_index"]   = gi
+                    episode["repeat_index"] = ri
+                    served += 1
+                    log.info("GRID %d/%d -> grid_index=%d repeat_index=%d",
+                             k + 1, n_total, gi, ri)
                 else:
                     seed    = random.randint(0, 2**31 - 1)
                     rng     = random.Random(seed)
@@ -544,6 +720,8 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
                     episode.setdefault("parked", _parked(spares))
 
                 sock.sendto(msgpack.packb(episode), addr)
+                if spawn_mode == "grid" and not replay_queue:
+                    served_log_w.write(episode)
 
                 names = [o["name"] for o in episode["objects"]]
                 log.info(
@@ -568,12 +746,18 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
                     sum(lt.get("headlight_ambient", [0, 0, 0])) / 3,
                 )
 
+                if (spawn_mode == "grid" and not replay_queue and not replay_loop
+                        and served >= len(grid_cells) * grid_repeat):
+                    log.info("All %d grid episodes served; exiting.", served)
+                    return
+
             except Exception as e:
                 log.error("Error: %s", e, exc_info=True)
 
     except KeyboardInterrupt:
         log.info("Shutting down.")
     finally:
+        served_log_w.close()
         sock.close()
 
 
@@ -594,7 +778,8 @@ if __name__ == "__main__":
         help="Override the task config's spawn.mode. 'random' randomizes "
              "role=object poses (parcels); 'fixed' puts them back at their "
              "task-config poses every episode; 'scatter' places them "
-             "collision-free at random poses, scale 1.0, plus spare parts (FMB).",
+             "collision-free at random poses, scale 1.0, plus spare parts (FMB); "
+             "'grid' serves the poses in --grid-file in order.",
     )
     parser.add_argument(
         "--replay", nargs="+", metavar="EPISODE_DIR", default=None,
@@ -615,7 +800,29 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--no-loop", action="store_true",
-        help="Exit after serving each replay episode once (default: loop forever).",
+        help="Exit after serving each replay episode / grid episode once (default: loop forever).",
+    )
+    parser.add_argument(
+        "--grid-file", default=None,
+        help="Grid file (yaml/json) for --spawn-mode grid, e.g. config/grids/sorting_5x5.yaml "
+             "(write one with scripts/make_grid.py).",
+    )
+    parser.add_argument(
+        "--repeat", type=int, default=1,
+        help="Grid mode: serve each grid entry this many times in a row (default 1).",
+    )
+    parser.add_argument(
+        "--randomize-lighting", action="store_true",
+        help="Grid mode: randomize lighting per episode (default: fixed lighting).",
+    )
+    parser.add_argument(
+        "--lighting-seed", type=int, default=0,
+        help="Grid mode: seed of the fixed lighting (default 0).",
+    )
+    parser.add_argument(
+        "--served-log", default=None,
+        help="Grid mode: append one row per served config (seed, grid_index, repeat_index, poses) "
+             "to this CSV; joinable to episode folders by seed.",
     )
     args = parser.parse_args()
 
@@ -623,4 +830,6 @@ if __name__ == "__main__":
     if args.replay_root and args.episodes:
         replay = [str(Path(args.replay_root) / str(e).zfill(3)) for e in args.episodes]
     run(args.sim_config, args.n_objects, replay_folders=replay, replay_loop=not args.no_loop,
-        spawn_mode_override=args.spawn_mode)
+        spawn_mode_override=args.spawn_mode, grid_file=args.grid_file, grid_repeat=args.repeat,
+        randomize_lighting=args.randomize_lighting, lighting_seed=args.lighting_seed,
+        served_log=args.served_log)

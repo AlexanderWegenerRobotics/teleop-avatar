@@ -36,7 +36,8 @@ public:
     void markEpisodeStart() { if (logger_) logger_->markEpisodeStart(); }
     void markEpisodeEnd(const std::string& reason) { if (logger_) logger_->markEpisodeEnd(reason); }
     void restartLogger(const std::string& path);
-    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping);
+    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                            int grid_index = -1, int repeat_index = -1);
 
 public:
     std::unique_ptr<franka_joint_driver::Driver> module;

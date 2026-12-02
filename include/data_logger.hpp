@@ -165,11 +165,12 @@ public:
                    << static_cast<int>(atype) << ";"
                    << confidence << ";"
                    << score << ";"
-                   << frame_id << "\n";
+                   << frame_id << ";;\n";
         meta_file_.flush();
     }
 
-    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping)
+    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                            int grid_index = -1, int repeat_index = -1)
     {
         double t = std::chrono::duration<double>(
             std::chrono::high_resolution_clock::now() - startTime_).count();
@@ -181,7 +182,9 @@ public:
                    << seed << ";"
                    << mode << ";"
                    << color_bin_mapping << ";"
-                   << ";;;;\n";
+                   << ";;;;;"
+                   << (grid_index   >= 0 ? std::to_string(grid_index)   : std::string()) << ";"
+                   << (repeat_index >= 0 ? std::to_string(repeat_index) : std::string()) << "\n";
         meta_file_.flush();
     }
 
@@ -199,7 +202,7 @@ private:
         if (!meta_file_)
             throw std::runtime_error("DataLogger: failed to open meta file: " + meta_path);
 
-        meta_file_ << "session_id;episode_id;event;time_s;seed;mode;color_bin_mapping;ann_label;ann_atype;ann_confidence;ann_score;ann_frame_id\n";
+        meta_file_ << "session_id;episode_id;event;time_s;seed;mode;color_bin_mapping;ann_label;ann_atype;ann_confidence;ann_score;ann_frame_id;grid_index;repeat_index\n";
         meta_file_.flush();
     }
 
@@ -213,7 +216,7 @@ private:
                    << t           << ";"
                    << ";" << ";"
                    << reason      << ";"
-                   << ";;;;\n";
+                   << ";;;;;;\n";
         meta_file_.flush();
     }
 

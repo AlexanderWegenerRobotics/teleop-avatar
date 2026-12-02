@@ -80,6 +80,7 @@ void IntentionRecognizer::markEpisodeEnd(const std::string& reason) {
     if (logger_) logger_->markEpisodeEnd(reason);
 }
 
-void IntentionRecognizer::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping) {
-    if (logger_) logger_->writeEpisodeConfig(seed, mode, color_bin_mapping);
+void IntentionRecognizer::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                                            int grid_index, int repeat_index) {
+    if (logger_) logger_->writeEpisodeConfig(seed, mode, color_bin_mapping, grid_index, repeat_index);
 }

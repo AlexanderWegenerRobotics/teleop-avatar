@@ -1893,8 +1893,9 @@ void ArmControl::restartLogger(const std::string& path) {
     logger_->restart(path);
 }
 
-void ArmControl::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping) {
-    logger_->writeEpisodeConfig(seed, mode, color_bin_mapping);
+void ArmControl::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                                   int grid_index, int repeat_index) {
+    logger_->writeEpisodeConfig(seed, mode, color_bin_mapping, grid_index, repeat_index);
 }
 
 Vector7 ArmControl::jointLimitAvoidanceTorque(const Vector7& q, const Vector7& dq) {
