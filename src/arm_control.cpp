@@ -8,12 +8,23 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <iostream>
 #include <unordered_map>
 #include <thread>
 
 namespace {
 constexpr double kGripperMaxWidth = 0.08;
+
+const std::unordered_map<std::string, franka::Frame>& frameNames() {
+    static const std::unordered_map<std::string, franka::Frame> kFrames{
+        {"joint1", franka::Frame::kJoint1}, {"joint2", franka::Frame::kJoint2},
+        {"joint3", franka::Frame::kJoint3}, {"joint4", franka::Frame::kJoint4},
+        {"joint5", franka::Frame::kJoint5}, {"joint6", franka::Frame::kJoint6},
+        {"joint7", franka::Frame::kJoint7}, {"flange", franka::Frame::kFlange},
+        {"end_effector", franka::Frame::kEndEffector}};
+    return kFrames;
+}
 
 // Clamp on the measured command interval (s) in validateTargetPose.
 constexpr double kMinCmdDt = 0.0005;
@@ -202,6 +213,34 @@ ArmControl::ArmControl(const YAML::Node& device_config, const std::string& sessi
             const auto v = p["side_dir"].as<std::vector<double>>();
             if (v.size() == 3) posture_cfg_.side_dir = {v[0], v[1], v[2]};
         }
+        if (p["k_obstacle"])        posture_cfg_.k_obstacle        = p["k_obstacle"].as<double>();
+        if (p["obstacle_d_min"])    posture_cfg_.obstacle_d_min    = p["obstacle_d_min"].as<double>();
+        if (p["obstacle_d_safe"])   posture_cfg_.obstacle_d_safe   = p["obstacle_d_safe"].as<double>();
+        if (p["obstacles"]) {
+            for (const auto& ob : p["obstacles"]) {
+                const auto lo = ob["min"].as<std::vector<double>>();
+                const auto hi = ob["max"].as<std::vector<double>>();
+                posture_cfg_.obstacles.push_back({Eigen::Vector3d(lo[0], lo[1], lo[2]), Eigen::Vector3d(hi[0], hi[1], hi[2])});
+            }
+        }
+        if (p["arm_spheres"]) {
+            const auto& kFrames = frameNames();
+            for (const auto& sp : p["arm_spheres"]) {
+                const auto it = kFrames.find(sp["frame"].as<std::string>());
+                if (it == kFrames.end()) {
+                    std::cout << "[WARN] " << name_ << ": unknown arm_spheres frame '"
+                              << sp["frame"].as<std::string>() << "' - skipped." << std::endl;
+                    continue;
+                }
+                const auto c = sp["p"].as<std::vector<double>>();
+                posture_cfg_.arm_spheres.push_back({it->second, Eigen::Vector3d(c[0], c[1], c[2]), sp["r"].as<double>()});
+            }
+        }
+        if (!posture_cfg_.obstacles.empty() && !posture_cfg_.arm_spheres.empty())
+            std::cout << "[INFO] " << name_ << ": posture keeps " << posture_cfg_.arm_spheres.size()
+                      << " arm spheres >= " << posture_cfg_.obstacle_d_min * 1000.0 << " mm from "
+                      << posture_cfg_.obstacles.size() << " obstacle(s), cost below "
+                      << posture_cfg_.obstacle_d_safe * 1000.0 << " mm (k " << posture_cfg_.k_obstacle << ")" << std::endl;
     }
     std::cout << "[INFO] " << name_ << ": nullspace posture "
               << (posture_cfg_.enabled ? "enabled" : "disabled (q0 hold)")
@@ -291,12 +330,7 @@ ArmControl::ArmControl(const YAML::Node& device_config, const std::string& sessi
     }
     ee_fingertip_length_ = device_config["safety"]["ee_fingertip_length"].as<double>();
     if (device_config["safety"]["table_probes"]) {
-        static const std::unordered_map<std::string, franka::Frame> kFrames{
-            {"joint1", franka::Frame::kJoint1}, {"joint2", franka::Frame::kJoint2},
-            {"joint3", franka::Frame::kJoint3}, {"joint4", franka::Frame::kJoint4},
-            {"joint5", franka::Frame::kJoint5}, {"joint6", franka::Frame::kJoint6},
-            {"joint7", franka::Frame::kJoint7}, {"flange", franka::Frame::kFlange},
-            {"end_effector", franka::Frame::kEndEffector}};
+        const auto& kFrames = frameNames();
         for (const auto& pr : device_config["safety"]["table_probes"]) {
             const auto it = kFrames.find(pr["frame"].as<std::string>());
             if (it == kFrames.end()) {
@@ -423,7 +457,7 @@ void ArmControl::start(){
             auto J = model->zeroJacobian(franka::Frame::kEndEffector, rs);
             return Eigen::Map<Matrix6x7>(J.data());
         };
-        posture_.init(posture_cfg_, q_soft_min_, q_soft_max_, q0_, T_base_.rotation(), std::move(kin));
+        posture_.init(posture_cfg_, q_soft_min_, q_soft_max_, q0_, T_base_.rotation(), T_base_.translation(), std::move(kin));
         if (posture_cfg_.enabled && !posture_.enabled())
             std::cout << "[WARN] " << name_ << ": posture optimizer failed to initialise at q0 - "
                          "falling back to q0 hold." << std::endl;
@@ -547,6 +581,7 @@ ArmLogEntry ArmControl::buildArmLogEntry(const franka::RobotState& rs,
         e.posture_cost   = posture_snap_.cost;
         e.posture_margin = posture_snap_.margin;
         e.posture_swivel = posture_snap_.swivel;
+        e.posture_obstacle_d = std::isfinite(posture_snap_.obstacle_dist) ? posture_snap_.obstacle_dist : -1.0;
     } else {
         Eigen::Map<Vector7>(e.q_null_ref.data()) = q0_;
     }
@@ -1711,7 +1746,7 @@ void ArmControl::validateTargetPose(Eigen::Isometry3d& T_target) {
     Eigen::Vector3d p_world = T_base_.rotation() * p_target + T_base_.translation();
     p_world = p_world.cwiseMax(workspace_min_).cwiseMin(workspace_max_);
     double min_world_z = table_height_world_ + table_safety_margin_
-                       + std::max(ee_fingertip_length_, wristDropBelowEE(q_target.toRotationMatrix()));
+                       + std::max(fingertipDropBelowEE(q_target.toRotationMatrix()), wristDropBelowEE(q_target.toRotationMatrix()));
     if (p_world.z() < min_world_z)
         p_world.z() = min_world_z;
     p_target = T_base_.rotation().transpose() * (p_world - T_base_.translation());
@@ -1929,6 +1964,16 @@ Vector7 ArmControl::jointLimitAvoidanceTorque(const Vector7& q, const Vector7& d
     }
 
     return tau;
+}
+
+double ArmControl::fingertipDropBelowEE(const Eigen::Matrix3d& R_target_base) const {
+    // How far the lowest fingertip pad corner would sit below the EE at the target orientation and current opening.
+    constexpr double kPadHalf = 0.009;
+    const Eigen::Matrix3d R_w = T_base_.rotation() * R_target_base;
+    const double half_span = 0.5 * gripper_width_.load() + kPadHalf;
+    return ee_fingertip_length_ * std::max(0.0, -R_w(2, 2))
+         + half_span * std::abs(R_w(2, 1))
+         + kPadHalf * std::abs(R_w(2, 0));
 }
 
 double ArmControl::wristDropBelowEE(const Eigen::Matrix3d& R_target_base) {

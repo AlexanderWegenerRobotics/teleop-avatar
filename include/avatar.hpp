@@ -1,6 +1,7 @@
 #include <yaml-cpp/yaml.h>
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -67,7 +68,7 @@ private:
 #ifndef WITH_FRANKA
     std::shared_ptr<Simulation> sim_ = nullptr;
 #endif
-    std::atomic<bool> bRunning;
+    std::atomic<bool> bRunning{false};
     std::atomic<SysState> state_;
     std::shared_ptr<DeviceRegistry> device_registry_;
     std::unordered_map<std::string, DeviceRecord> device_records_;
@@ -137,7 +138,10 @@ private:
     std::vector<std::pair<std::string,int>> logger_targets_;
     socket_t    logger_sock_        = kInvalidSocket;
     int         current_episode_idx_    = -1;  // -1 = no active episode
+    bool        episode_open_           = false;  // false after episode_end, stops the repeated episode_start
     std::string current_episode_folder_;      // set by startNewEpisodeFolder
+    std::mutex  episode_mtx_;                 // guards the two above: read by the announce thread
+    std::thread episode_announce_thread_;     // repeats episode_start for the running episode, 1 Hz
 
     void sendEpisodeEvent(const std::string& type, const std::string& reason);
 

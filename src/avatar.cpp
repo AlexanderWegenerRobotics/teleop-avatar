@@ -484,6 +484,8 @@ Avatar::Avatar(const YAML::Node& config, Role role) : role_(role) {
 }
 
 Avatar::~Avatar() {
+    bRunning = false;
+    if (episode_announce_thread_.joinable()) episode_announce_thread_.join();
     if (episode_sock_       != kInvalidSocket) close_socket(episode_sock_);
     if (logger_sock_        != kInvalidSocket) close_socket(logger_sock_);
     if (scene_objects_sock_ != kInvalidSocket) close_socket(scene_objects_sock_);
@@ -511,13 +513,19 @@ void Avatar::start(){
                                                   current_episode_cfg_.mode,
                                                   current_episode_cfg_.color_bin_mapping);
 
-    // re-announce boot episode, streamer may not be listening yet (UDP, streamer dedups)
-    std::thread([this]{
-        for (int i = 0; i < 8; ++i) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            sendEpisodeEvent("episode_start", "");
+    // Repeat the running episode's start once a second for as long as the avatar runs, so anything started late
+    // (interface, local orchestrator, streamer) still logs into the right folder. Receivers drop repeats of the
+    // episode they already write. The first 5 s cover the gap until the control loop sets bRunning.
+    episode_announce_thread_ = std::thread([this]{
+        for (int tick = 1; ; ++tick) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (tick > 50 && !bRunning) break;
+            if (tick % 10 != 5) continue;
+            bool open;
+            { std::lock_guard<std::mutex> lock(episode_mtx_); open = episode_open_; }
+            if (open) sendEpisodeEvent("episode_start", "");
         }
-    }).detach();
+    });
 
     // loop rate = orchestrator tick rate
     std::cout << "[AVATAR-INFO] loop rate " << loop_rate_hz_ << " Hz" << std::endl;
@@ -762,6 +770,7 @@ void Avatar::start(){
 
 void Avatar::stop(){
     bRunning = false;
+    if (episode_announce_thread_.joinable()) episode_announce_thread_.join();
     if (reconciler_) reconciler_->stop();
     if (reconciler_logger_) reconciler_logger_->stop();
     if (intention_recognizer_) intention_recognizer_->stop();
@@ -811,6 +820,7 @@ void Avatar::markEpisodeEnd(const std::string& reason) {
     for (auto& head : head_instances) head->markEpisodeEnd(reason);
     if (scene_logger_) scene_logger_->markEpisodeEnd(reason);
     if (intention_recognizer_) intention_recognizer_->markEpisodeEnd(reason);
+    { std::lock_guard<std::mutex> lock(episode_mtx_); episode_open_ = false; }
     sendEpisodeEvent("episode_end", reason);
 }
 
@@ -819,9 +829,13 @@ void Avatar::sendEpisodeEvent(const std::string& type, const std::string& reason
     EpisodeEventMsg msg;
     msg.type          = type;
     msg.session_id    = session_id_;
-    msg.episode_index = current_episode_idx_;
     msg.reason        = reason;
-    msg.log_dir       = current_episode_folder_;
+    {
+        std::lock_guard<std::mutex> lock(episode_mtx_);
+        msg.episode_index = current_episode_idx_;
+        msg.log_dir       = current_episode_folder_;
+    }
+    if (msg.episode_index < 0) return;
     msgpack::sbuffer buf;
     msgpack::pack(buf, msg);
     for (const auto& [host, port] : logger_targets_) {
@@ -1012,12 +1026,17 @@ Avatar::EpisodeConfig Avatar::requestEpisodeConfig() {
 
 void Avatar::startNewEpisodeFolder() {
     char idx_buf[8];
-    current_episode_idx_ = episode_index_++;
-    std::snprintf(idx_buf, sizeof(idx_buf), "%03d", current_episode_idx_);
+    const int idx = episode_index_++;
+    std::snprintf(idx_buf, sizeof(idx_buf), "%03d", idx);
     std::string folder = log_base_dir_ + "/" + std::string(idx_buf);
     std::filesystem::create_directories(folder);
-    // absolute path so the pipeline process can use it directly
-    current_episode_folder_ = std::filesystem::absolute(folder).string();
+    {
+        std::lock_guard<std::mutex> lock(episode_mtx_);
+        current_episode_idx_ = idx;
+        episode_open_ = true;
+        // absolute path so the pipeline process can use it directly
+        current_episode_folder_ = std::filesystem::absolute(folder).string();
+    }
 
     for (auto& arm : arm_instances) {
         std::string path = folder + "/" + arm->getDeviceName() + ".csv";

@@ -5,7 +5,9 @@
 
 #include <array>
 #include <functional>
+#include <limits>
 #include <mutex>
+#include <vector>
 
 #include <Eigen/Dense>
 
@@ -25,6 +27,14 @@ struct PostureConfig {
     double k_lateral         = 0.0;    // rad of swivel per m of wrist lateral offset from q0 (world y)
     std::array<double, 3> side_dir = {0.0, 0.0, 0.0};   // world direction the elbow should favour, zero disables
     double k_side            = 0.0;    // weight of the side term, 0.1 shifts the rest posture ~6 deg
+
+    struct Sphere { franka::Frame frame; Eigen::Vector3d p; double r; };
+    struct Box    { Eigen::Vector3d lo, hi; };
+    std::vector<Sphere> arm_spheres;
+    std::vector<Box>    obstacles;
+    double obstacle_d_min  = 0.0;
+    double obstacle_d_safe = 0.05;
+    double k_obstacle      = 0.0;
 };
 
 struct PostureKinematics {
@@ -43,12 +53,14 @@ struct PostureSnapshot {
     bool    feasible = false; // chosen sample satisfies the margins
     double  swivel   = 0.0;   // current swivel angle (rad)
     double  swivel_target = 0.0;
+    double  obstacle_dist = std::numeric_limits<double>::infinity();
 };
 
 class PostureOptimizer {
 public:
     void init(const PostureConfig& cfg, const Vector7& q_min, const Vector7& q_max,
-              const Vector7& q0, const Eigen::Matrix3d& R_base, PostureKinematics kin);
+              const Vector7& q0, const Eigen::Matrix3d& R_base, const Eigen::Vector3d& p_base,
+              PostureKinematics kin);
 
     bool enabled() const { return cfg_.enabled && initialised_; }
 
@@ -76,6 +88,8 @@ private:
     double cost(const ArmGeometry& g, double phi_target) const;
     double sideCost(const ArmGeometry& g) const;
     double jointMargin(const Vector7& q) const;
+    double obstacleDistance(const Vector7& q) const;
+    double obstacleCost(double d) const;
     static double sigmaMin(const Matrix6x7& J);
     Vector7 projectToManifold(const Vector7& q_s, const Eigen::Isometry3d& x_ref) const;
 
@@ -86,6 +100,7 @@ private:
     Eigen::Vector3d side_base_ = Eigen::Vector3d::Zero();   // preferred elbow side, in base frame
     bool            have_side_ = false;
     Eigen::Matrix3d R_base_ = Eigen::Matrix3d::Identity();
+    Eigen::Vector3d p_base_ = Eigen::Vector3d::Zero();
     double          phi_home_ = 0.0;
     double          z_home_   = 0.0, y_home_ = 0.0;         // world-frame wrist height / lateral at q0
     bool            initialised_ = false;

@@ -54,6 +54,7 @@ struct ArmLogEntry {
     uint8_t                authority;
     // friction feedforward part of tau_cmd, Nm
     std::array<double, 7>  tau_friction;
+    double                 posture_obstacle_d;
 };
 
 // One row per state-thread tick (~200 Hz), keeps logging through faults when arm.csv stops.
@@ -281,7 +282,8 @@ inline std::string armLogHeader() {
     for (int i = 0; i < 7;  ++i) h += "q_null_ref_" + std::to_string(i) + ";";
     h += "posture_s;posture_cost;posture_margin;posture_swivel;";
     h += "state;cmd_valid;log_src;grasp_cmd;clutch;applied_cmd_sequence;authority;";
-    for (int i = 0; i < 7;  ++i) h += "tau_friction_" + std::to_string(i) + (i < 6 ? ";" : "\n");
+    for (int i = 0; i < 7;  ++i) h += "tau_friction_" + std::to_string(i) + ";";
+    h += "posture_obstacle_d\n";
     return h;
 }
 
@@ -312,7 +314,8 @@ inline std::string armLogRow(const ArmLogEntry& e) {
     r += std::to_string(e.clutch) + ";";
     r += std::to_string(e.applied_cmd_sequence) + ";";
     r += std::to_string(e.authority) + ";";
-    for (int i = 0; i < 7; ++i) r += std::to_string(e.tau_friction[i]) + (i < 6 ? ";" : "\n");
+    for (int i = 0; i < 7; ++i) r += std::to_string(e.tau_friction[i]) + ";";
+    r += std::to_string(e.posture_obstacle_d) + "\n";
     return r;
 }
 

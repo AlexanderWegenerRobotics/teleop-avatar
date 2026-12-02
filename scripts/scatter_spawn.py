@@ -5,7 +5,8 @@ Footprints come from the MuJoCo model files (box geoms), so dimensions are never
 scaled: every part is placed at scale 1.0, upright in its task-config orientation,
 with a random yaw. Placement is rejection sampling of oriented rectangles (SAT test)
 against each other and against the static obstacles (board, fixture, bins), with
-the whole rectangle inside the reachable x/y range.
+the whole rectangle inside the reachable x/y range (or the spawn.region polygon)
+and clear of the spawn.keep_out convex polygons (e.g. the arm at its home pose).
 """
 
 import math
@@ -131,6 +132,42 @@ class Rect:
         return all(x_range[0] <= cx <= x_range[1] and y_range[0] <= cy <= y_range[1]
                    for cx, cy in self.corners())
 
+    def outline(self):
+        c = self.corners()
+        return [c[0], c[1], c[3], c[2]]
+
+    def inside_polygon(self, poly):
+        return all(point_in_polygon(cx, cy, poly) for cx, cy in self.corners() + [(self.x, self.y)])
+
+
+def convex_overlap(a_pts, b_pts, gap):
+    for pts in (a_pts, b_pts):
+        n = len(pts)
+        for i in range(n):
+            x1, y1 = pts[i]
+            x2, y2 = pts[(i + 1) % n]
+            ax, ay = y1 - y2, x2 - x1
+            norm = math.hypot(ax, ay)
+            if norm == 0.0:
+                continue
+            ax, ay = ax / norm, ay / norm
+            pa = [px * ax + py * ay for px, py in a_pts]
+            pb = [px * ax + py * ay for px, py in b_pts]
+            if max(pa) + gap <= min(pb) or max(pb) + gap <= min(pa):
+                return False
+    return True
+
+
+def point_in_polygon(x, y, poly):
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
 
 def obstacle_rects(obstacles):
     """obstacles: list of (footprint, pos, quat) for the static task parts."""
@@ -145,8 +182,14 @@ def obstacle_rects(obstacles):
 def scatter(parts, obstacles, spawn, rng, tries_per_part=400, restarts=60):
     """parts: list of dicts with 'name' and 'fp'. Returns {name: (x, y, yaw)} or None.
     Larger parts are placed first; a failed part restarts the whole layout."""
-    x_range = spawn["x_range"]
-    y_range = spawn["y_range"]
+    region = spawn.get("region")
+    keep_out = spawn.get("keep_out", [])
+    if region:
+        x_range = [min(p[0] for p in region), max(p[0] for p in region)]
+        y_range = [min(p[1] for p in region), max(p[1] for p in region)]
+    else:
+        x_range = spawn["x_range"]
+        y_range = spawn["y_range"]
     yaw_range = spawn.get("yaw_range", [0.0, 2.0 * math.pi])
     gap_obj = float(spawn.get("object_gap", 0.04))
     gap_obs = float(spawn.get("obstacle_gap", 0.03))
@@ -160,9 +203,11 @@ def scatter(parts, obstacles, spawn, rng, tries_per_part=400, restarts=60):
                 y = rng.uniform(*y_range)
                 yaw = rng.uniform(*yaw_range)
                 r = Rect.from_pose(part["fp"], x, y, yaw)
-                if not r.inside(x_range, y_range):
+                if not (r.inside_polygon(region) if region else r.inside(x_range, y_range)):
                     continue
                 if any(r.overlaps(o, gap_obs) for o in obstacles):
+                    continue
+                if any(convex_overlap(r.outline(), k, gap_obs) for k in keep_out):
                     continue
                 if any(r.overlaps(p, gap_obj) for p in placed):
                     continue

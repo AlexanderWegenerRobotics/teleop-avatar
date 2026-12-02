@@ -114,6 +114,7 @@ private:
     void validateTargetPose(Eigen::Isometry3d& T_target);
     Vector7 jointLimitAvoidanceTorque(const Vector7& q, const Vector7& dq);
     double wristDropBelowEE(const Eigen::Matrix3d& R_target_base);
+    double fingertipDropBelowEE(const Eigen::Matrix3d& R_target_base) const;
     void latchOriginForEngage(SysState from);
     void resetPostureFromMeasured();
     void applyGripper(bool close);

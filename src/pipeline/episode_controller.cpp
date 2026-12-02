@@ -67,6 +67,7 @@ void EpisodeController::stop() {
 void EpisodeController::run() {
     char buf[2048];
 
+    std::string last_start_key;
     while (bRunning_) {
         ssize_t n = recvfrom(sock_, buf, sizeof(buf), 0, nullptr, nullptr);
         if (n <= 0) continue;
@@ -77,10 +78,15 @@ void EpisodeController::run() {
             oh.get().convert(msg);
 
             if (msg.type == "episode_start") {
-                std::cout << "[EpisodeController] episode_start"
-                          << " session=" << msg.session_id
-                          << " idx="     << msg.episode_index
-                          << " log_dir=" << msg.log_dir << std::endl;
+                // the avatar repeats episode_start once a second; channels drop repeats, only log new ones
+                const std::string key = msg.session_id + "/" + std::to_string(msg.episode_index);
+                if (key != last_start_key) {
+                    last_start_key = key;
+                    std::cout << "[EpisodeController] episode_start"
+                              << " session=" << msg.session_id
+                              << " idx="     << msg.episode_index
+                              << " log_dir=" << msg.log_dir << std::endl;
+                }
                 if (start_cb_) start_cb_(msg.session_id, msg.episode_index, msg.log_dir);
 
             } else if (msg.type == "episode_end") {

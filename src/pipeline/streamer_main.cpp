@@ -199,6 +199,11 @@ int main(int argc, char** argv) {
             bool active = (eye == "aux") ||
                           (stereo ? (eye == "stereo" || eye == "left" || eye == "right")
                                   : (eye == "mono"));
+            if (!cam_node["enabled"].as<bool>(true)) {
+                std::cout << "[INFO] Skipping camera (enabled=false): "
+                          << cam_node["name"].as<std::string>("?") << std::endl;
+                continue;
+            }
             if (!active) {
                 std::cout << "[INFO] Skipping camera (eye=" << eye
                           << ", stereo=" << stereo << "): "

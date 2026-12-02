@@ -16,26 +16,16 @@ stream_cameras:
   - camera:   "desk_cam_right"
     shm_name: "avatar_cam_right"
     eye:      "right"
-  - camera:   "camera_left_rgb"
-    shm_name: "avatar_wrist_cam_left"
+  - camera:   "ws_cam_1"
+    shm_name: "ws_cam_1"
     eye:      "aux"
-    width:    640
-    height:   480
-  - camera:   "workspace_overview_1"
-    shm_name: "avatar_workspace_cam_1"
+    width:    1280
+    height:   720
+  - camera:   "ws_cam_2"
+    shm_name: "ws_cam_2"
     eye:      "aux"
-    width:    640
-    height:   480
-  - camera:   "workspace_overview_2"
-    shm_name: "avatar_workspace_cam_2"
-    eye:      "aux"
-    width:    640
-    height:   480
-  - camera:   "workspace_overview_3"
-    shm_name: "avatar_workspace_cam_3"
-    eye:      "aux"
-    width:    640
-    height:   480
+    width:    1280
+    height:   720
 
 episode_listener_port: 7100
 
@@ -111,6 +101,7 @@ cameras:
       height:     360
 
   - name:          "wrist_cam_left"
+    enabled:       false
     eye:           "aux"
     source_type:   "mujoco"    # remote: realsense
     realsense_serial: ""
@@ -138,6 +129,7 @@ cameras:
       height:     240
 
   - name:          "workspace_cam_1"
+    enabled:       false
     eye:           "aux"
     source_type:   "mujoco"
     shm_name:      "avatar_workspace_cam_1"
@@ -155,6 +147,7 @@ cameras:
       height:     480
 
   - name:          "workspace_cam_2"
+    enabled:       false
     eye:           "aux"
     source_type:   "mujoco"
     shm_name:      "avatar_workspace_cam_2"
@@ -172,6 +165,7 @@ cameras:
       height:     480
 
   - name:          "workspace_cam_3"
+    enabled:       false
     eye:           "aux"
     source_type:   "mujoco"
     shm_name:      "avatar_workspace_cam_3"
@@ -189,6 +183,7 @@ cameras:
       height:     480
 
   - name:           "head_zed"
+    enabled:        false     # real rig: true (and desk_cam_stereo enabled: false)
     eye:            "stereo"
     source_type:    "zed"
     zed_serial:     15948839
