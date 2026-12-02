@@ -1,0 +1,90 @@
+task: config/tasks/sorting.yaml
+generator: {kind: grid, nx: 2, ny: 2, yaw: 0.0, respect_bins: false, fill_parcels: 3,
+  fill_seed: 0}
+spawn:
+  x_range: [0.45, 0.78]
+  y_range: [-0.3, 0.3]
+  z: 0.725
+  min_bin_dist: 0.2
+  min_object_dist: 0.12
+entries:
+- objects:
+  - object: object_1
+    position: [0.5325, -0.15, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6436, -0.0928, 0.725]
+    yaw: 1.9188
+    scale: 1.0336
+  - object: object_3
+    position: [0.6359, 0.0361, 0.725]
+    yaw: 4.6919
+    scale: 1.0214
+  - object: object_4
+    position: [0.4656, 0.0042, 0.725]
+    yaw: 1.5748
+    scale: 1.0621
+  probe: object_1
+  cell: [0, 0]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.5325, 0.15, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5753, -0.0448, 0.725]
+    yaw: 5.162
+    scale: 0.9146
+  - object: object_3
+    position: [0.6675, 0.2147, 0.725]
+    yaw: 3.3115
+    scale: 1.0793
+  - object: object_4
+    position: [0.7374, -0.2945, 0.725]
+    yaw: 0.3977
+    scale: 0.9797
+  probe: object_1
+  cell: [0, 1]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.6975, -0.15, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6474, 0.1832, 0.725]
+    yaw: 0.4828
+    scale: 1.0778
+  - object: object_3
+    position: [0.4806, -0.1806, 0.725]
+    yaw: 4.1181
+    scale: 1.0441
+  - object: object_4
+    position: [0.565, -0.0885, 0.725]
+    yaw: 3.1861
+    scale: 0.9442
+  probe: object_1
+  cell: [1, 0]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.6975, 0.15, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.4781, 0.2399, 0.725]
+    yaw: 4.192
+    scale: 0.9418
+  - object: object_3
+    position: [0.7744, -0.2897, 0.725]
+    yaw: 1.2004
+    scale: 0.9972
+  - object: object_4
+    position: [0.734, 0.2894, 0.725]
+    yaw: 1.7503
+    scale: 0.9425
+  probe: object_1
+  cell: [1, 1]
+  in_spawn_support: false

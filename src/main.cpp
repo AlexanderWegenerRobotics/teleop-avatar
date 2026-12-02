@@ -166,7 +166,13 @@ int main(int argc, char** argv) {
 #endif
 
     try {
-        YAML::Node top_config = YAML::LoadFile("../config/config.yaml");
+        std::string top_config_path = "../config/config.yaml";
+        for (int i = 1; i < argc; ++i) {
+            std::string arg = argv[i];
+            if (arg != "--twin" && arg != "--avatar") top_config_path = arg;
+        }
+        std::cout << "Config: " << top_config_path << std::endl;
+        YAML::Node top_config = YAML::LoadFile(top_config_path);
         ResolvedConfig resolved = resolveRoleConfig(top_config, parseRoleFlag(argc, argv));
 
         std::cout << "Role: " << roleToString(resolved.role) << std::endl;

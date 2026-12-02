@@ -1,0 +1,510 @@
+task: config/tasks/sorting.yaml
+generator: {kind: grid, nx: 5, ny: 5, yaw: 0.0, respect_bins: false, fill_parcels: 3,
+  fill_seed: 0}
+spawn:
+  x_range: [0.45, 0.78]
+  y_range: [-0.3, 0.3]
+  z: 0.725
+  min_bin_dist: 0.2
+  min_object_dist: 0.12
+entries:
+- objects:
+  - object: object_1
+    position: [0.483, -0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.4529, 0.1426, 0.725]
+    yaw: 0.7373
+    scale: 1.0673
+  - object: object_3
+    position: [0.6475, 0.2504, 0.725]
+    yaw: 0.7903
+    scale: 0.978
+  - object: object_4
+    position: [0.6023, 0.1121, 0.725]
+    yaw: 0.1934
+    scale: 0.9048
+  probe: object_1
+  cell: [0, 0]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.483, -0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6204, 0.1648, 0.725]
+    yaw: 5.955
+    scale: 0.9146
+  - object: object_3
+    position: [0.4892, 0.0521, 0.725]
+    yaw: 5.2682
+    scale: 0.9789
+  - object: object_4
+    position: [0.4644, 0.2248, 0.725]
+    yaw: 3.7057
+    scale: 1.0919
+  probe: object_1
+  cell: [0, 1]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.483, 0.0, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6419, -0.017, 0.725]
+    yaw: 2.4216
+    scale: 1.0538
+  - object: object_3
+    position: [0.46, -0.1259, 0.725]
+    yaw: 5.4305
+    scale: 1.0804
+  - object: object_4
+    position: [0.5148, 0.2933, 0.725]
+    yaw: 1.4146
+    scale: 1.0578
+  probe: object_1
+  cell: [0, 2]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.483, 0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6297, -0.1314, 0.725]
+    yaw: 2.9622
+    scale: 1.0391
+  - object: object_3
+    position: [0.728, 0.259, 0.725]
+    yaw: 3.9315
+    scale: 1.0514
+  - object: object_4
+    position: [0.5852, 0.0079, 0.725]
+    yaw: 4.9948
+    scale: 1.0521
+  probe: object_1
+  cell: [0, 3]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.483, 0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.4535, 0.1127, 0.725]
+    yaw: 3.6529
+    scale: 0.9157
+  - object: object_3
+    position: [0.5681, -0.2853, 0.725]
+    yaw: 1.1964
+    scale: 0.9287
+  - object: object_4
+    position: [0.5734, -0.0617, 0.725]
+    yaw: 3.6599
+    scale: 0.9508
+  probe: object_1
+  cell: [0, 4]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.549, -0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5961, -0.1237, 0.725]
+    yaw: 5.8869
+    scale: 1.0701
+  - object: object_3
+    position: [0.5755, 0.2855, 0.725]
+    yaw: 4.6279
+    scale: 1.0875
+  - object: object_4
+    position: [0.495, 0.144, 0.725]
+    yaw: 1.9586
+    scale: 0.9278
+  probe: object_1
+  cell: [1, 0]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.549, -0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5513, 0.2523, 0.725]
+    yaw: 2.3621
+    scale: 1.0815
+  - object: object_3
+    position: [0.5176, 0.1176, 0.725]
+    yaw: 3.9218
+    scale: 0.9663
+  - object: object_4
+    position: [0.7374, -0.2947, 0.725]
+    yaw: 0.8879
+    scale: 0.9623
+  probe: object_1
+  cell: [1, 1]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.549, 0.0, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.4717, 0.2478, 0.725]
+    yaw: 0.6152
+    scale: 0.962
+  - object: object_3
+    position: [0.7292, -0.2748, 0.725]
+    yaw: 1.205
+    scale: 1.0749
+  - object: object_4
+    position: [0.6576, -0.0787, 0.725]
+    yaw: 1.2641
+    scale: 0.9661
+  probe: object_1
+  cell: [1, 2]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.549, 0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6268, 0.2723, 0.725]
+    yaw: 5.0429
+    scale: 1.0362
+  - object: object_3
+    position: [0.6066, -0.0219, 0.725]
+    yaw: 6.1879
+    scale: 1.044
+  - object: object_4
+    position: [0.4934, -0.2037, 0.725]
+    yaw: 5.0104
+    scale: 1.0795
+  probe: object_1
+  cell: [1, 3]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.549, 0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5076, 0.0015, 0.725]
+    yaw: 0.5899
+    scale: 1.0614
+  - object: object_3
+    position: [0.5899, -0.0921, 0.725]
+    yaw: 0.602
+    scale: 1.0559
+  - object: object_4
+    position: [0.5365, -0.2838, 0.725]
+    yaw: 1.0863
+    scale: 0.9529
+  probe: object_1
+  cell: [1, 4]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.615, -0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6263, 0.2976, 0.725]
+    yaw: 4.8026
+    scale: 0.9101
+  - object: object_3
+    position: [0.6512, 0.1381, 0.725]
+    yaw: 3.0318
+    scale: 1.0573
+  - object: object_4
+    position: [0.4842, -0.2206, 0.725]
+    yaw: 3.6963
+    scale: 0.9107
+  probe: object_1
+  cell: [2, 0]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.615, -0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6653, -0.2548, 0.725]
+    yaw: 4.4316
+    scale: 0.9188
+  - object: object_3
+    position: [0.56, 0.0557, 0.725]
+    yaw: 0.9503
+    scale: 1.0912
+  - object: object_4
+    position: [0.5873, 0.2203, 0.725]
+    yaw: 5.771
+    scale: 0.9909
+  probe: object_1
+  cell: [2, 1]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.615, 0.0, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5154, 0.1054, 0.725]
+    yaw: 6.2211
+    scale: 0.9321
+  - object: object_3
+    position: [0.5355, -0.1413, 0.725]
+    yaw: 2.882
+    scale: 0.9458
+  - object: object_4
+    position: [0.4772, 0.2993, 0.725]
+    yaw: 3.9367
+    scale: 0.99
+  probe: object_1
+  cell: [2, 2]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.615, 0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.597, -0.0509, 0.725]
+    yaw: 4.5526
+    scale: 1.0721
+  - object: object_3
+    position: [0.6786, 0.2957, 0.725]
+    yaw: 0.6927
+    scale: 1.0104
+  - object: object_4
+    position: [0.4855, 0.2051, 0.725]
+    yaw: 4.9218
+    scale: 0.9278
+  probe: object_1
+  cell: [2, 3]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.615, 0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5457, -0.2909, 0.725]
+    yaw: 3.3043
+    scale: 0.9095
+  - object: object_3
+    position: [0.6128, -0.0216, 0.725]
+    yaw: 4.7114
+    scale: 0.9014
+  - object: object_4
+    position: [0.4618, 0.277, 0.725]
+    yaw: 2.6639
+    scale: 1.0483
+  probe: object_1
+  cell: [2, 4]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.681, -0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5577, 0.2225, 0.725]
+    yaw: 1.6238
+    scale: 1.043
+  - object: object_3
+    position: [0.4897, -0.2401, 0.725]
+    yaw: 4.9452
+    scale: 0.9668
+  - object: object_4
+    position: [0.4609, -0.0283, 0.725]
+    yaw: 5.4175
+    scale: 0.9578
+  probe: object_1
+  cell: [3, 0]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.681, -0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.7252, -0.2634, 0.725]
+    yaw: 2.6723
+    scale: 1.0886
+  - object: object_3
+    position: [0.4778, -0.1081, 0.725]
+    yaw: 5.0187
+    scale: 1.0571
+  - object: object_4
+    position: [0.4585, 0.0483, 0.725]
+    yaw: 2.2268
+    scale: 1.0924
+  probe: object_1
+  cell: [3, 1]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.681, 0.0, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5203, 0.0488, 0.725]
+    yaw: 5.1067
+    scale: 1.037
+  - object: object_3
+    position: [0.6483, 0.2172, 0.725]
+    yaw: 0.6858
+    scale: 1.0664
+  - object: object_4
+    position: [0.5465, -0.2052, 0.725]
+    yaw: 5.7025
+    scale: 1.0882
+  probe: object_1
+  cell: [3, 2]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.681, 0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5837, 0.2903, 0.725]
+    yaw: 1.5616
+    scale: 1.0325
+  - object: object_3
+    position: [0.7382, 0.2862, 0.725]
+    yaw: 5.9819
+    scale: 1.099
+  - object: object_4
+    position: [0.646, -0.2081, 0.725]
+    yaw: 2.5574
+    scale: 0.9046
+  probe: object_1
+  cell: [3, 3]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.681, 0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6607, 0.0311, 0.725]
+    yaw: 3.9842
+    scale: 0.9338
+  - object: object_3
+    position: [0.5371, -0.1324, 0.725]
+    yaw: 3.6239
+    scale: 0.9119
+  - object: object_4
+    position: [0.5088, 0.2823, 0.725]
+    yaw: 4.6259
+    scale: 0.9934
+  probe: object_1
+  cell: [3, 4]
+  in_spawn_support: true
+- objects:
+  - object: object_1
+    position: [0.747, -0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.6245, -0.2352, 0.725]
+    yaw: 4.1015
+    scale: 0.9121
+  - object: object_3
+    position: [0.4665, 0.2219, 0.725]
+    yaw: 1.1942
+    scale: 0.9612
+  - object: object_4
+    position: [0.5886, 0.1823, 0.725]
+    yaw: 6.0163
+    scale: 0.9052
+  probe: object_1
+  cell: [4, 0]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.747, -0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5707, -0.2829, 0.725]
+    yaw: 3.7673
+    scale: 1.0418
+  - object: object_3
+    position: [0.7051, -0.2808, 0.725]
+    yaw: 5.2087
+    scale: 1.0967
+  - object: object_4
+    position: [0.5533, 0.2446, 0.725]
+    yaw: 4.6149
+    scale: 1.0672
+  probe: object_1
+  cell: [4, 1]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.747, 0.0, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.561, -0.2378, 0.725]
+    yaw: 4.6216
+    scale: 1.0083
+  - object: object_3
+    position: [0.527, -0.0077, 0.725]
+    yaw: 4.4566
+    scale: 0.9144
+  - object: object_4
+    position: [0.7044, -0.2478, 0.725]
+    yaw: 0.7711
+    scale: 0.9719
+  probe: object_1
+  cell: [4, 2]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.747, 0.12, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5778, 0.2558, 0.725]
+    yaw: 2.9813
+    scale: 0.9994
+  - object: object_3
+    position: [0.6656, -0.0321, 0.725]
+    yaw: 2.5722
+    scale: 1.0682
+  - object: object_4
+    position: [0.7182, -0.2914, 0.725]
+    yaw: 1.4825
+    scale: 0.968
+  probe: object_1
+  cell: [4, 3]
+  in_spawn_support: false
+- objects:
+  - object: object_1
+    position: [0.747, 0.24, 0.725]
+    yaw: 0.0
+    scale: 1.0
+  - object: object_2
+    position: [0.5727, 0.0156, 0.725]
+    yaw: 4.2103
+    scale: 1.0365
+  - object: object_3
+    position: [0.4666, 0.1854, 0.725]
+    yaw: 5.3935
+    scale: 0.9301
+  - object: object_4
+    position: [0.6139, 0.2799, 0.725]
+    yaw: 5.272
+    scale: 1.0823
+  probe: object_1
+  cell: [4, 4]
+  in_spawn_support: false
