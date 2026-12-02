@@ -291,6 +291,7 @@ void HeadControl::restartLogger(const std::string& path) {
     logger_->restart(path);
 }
 
-void HeadControl::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping) {
-    logger_->writeEpisodeConfig(seed, mode, color_bin_mapping);
+void HeadControl::writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                                    int grid_index, int repeat_index) {
+    logger_->writeEpisodeConfig(seed, mode, color_bin_mapping, grid_index, repeat_index);
 }

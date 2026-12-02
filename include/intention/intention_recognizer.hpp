@@ -22,7 +22,8 @@ public:
     void restartLogger(const std::string& path);
     void markEpisodeStart();
     void markEpisodeEnd(const std::string& reason);
-    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping);
+    void writeEpisodeConfig(int seed, int mode, const std::string& color_bin_mapping,
+                            int grid_index = -1, int repeat_index = -1);
 
 private:
     IntentionRecognizerConfig                      config_;

@@ -287,9 +287,11 @@ Avatar::Avatar(const YAML::Node& config, Role role) : role_(role) {
             markEpisodeStart();
             sendEpisodeEvent("episode_start", "");
             for (auto& arm : arm_instances)
-                arm->writeEpisodeConfig(current_episode_cfg_.seed, current_episode_cfg_.mode, current_episode_cfg_.color_bin_mapping);
+                arm->writeEpisodeConfig(current_episode_cfg_.seed, current_episode_cfg_.mode, current_episode_cfg_.color_bin_mapping,
+                                        current_episode_cfg_.grid_index, current_episode_cfg_.repeat_index);
             if (intention_recognizer_)
-                intention_recognizer_->writeEpisodeConfig(current_episode_cfg_.seed, current_episode_cfg_.mode, current_episode_cfg_.color_bin_mapping);
+                intention_recognizer_->writeEpisodeConfig(current_episode_cfg_.seed, current_episode_cfg_.mode, current_episode_cfg_.color_bin_mapping,
+                                                          current_episode_cfg_.grid_index, current_episode_cfg_.repeat_index);
             std::cout << "[AVATAR-INFO]: Episode restart (" << label << ")" << std::endl;
         });
 
@@ -507,11 +509,14 @@ void Avatar::start(){
     markEpisodeStart();
     for (auto& arm : arm_instances)
         arm->writeEpisodeConfig(current_episode_cfg_.seed, current_episode_cfg_.mode,
-                                current_episode_cfg_.color_bin_mapping);
+                                current_episode_cfg_.color_bin_mapping,
+                                current_episode_cfg_.grid_index, current_episode_cfg_.repeat_index);
     if (intention_recognizer_)
         intention_recognizer_->writeEpisodeConfig(current_episode_cfg_.seed,
                                                   current_episode_cfg_.mode,
-                                                  current_episode_cfg_.color_bin_mapping);
+                                                  current_episode_cfg_.color_bin_mapping,
+                                                  current_episode_cfg_.grid_index,
+                                                  current_episode_cfg_.repeat_index);
 
     // Repeat the running episode's start once a second for as long as the avatar runs, so anything started late
     // (interface, local orchestrator, streamer) still logs into the right folder. Receivers drop repeats of the
@@ -964,6 +969,8 @@ Avatar::EpisodeConfig Avatar::requestEpisodeConfig() {
         cfg.seed = fields.at("seed").as<int>();
         cfg.mode = fields.at("mode").as<int>();
         cfg.color_bin_mapping = fields.at("color_bin_mapping").as<std::string>();
+        if (fields.count("grid_index"))   cfg.grid_index   = fields.at("grid_index").as<int>();
+        if (fields.count("repeat_index")) cfg.repeat_index = fields.at("repeat_index").as<int>();
 
         auto parseObject = [](const msgpack::object& item) {
             std::map<std::string, msgpack::object> o;
