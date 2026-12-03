@@ -213,6 +213,36 @@ def sample_lighting(rng):
     }
 
 
+SEPT2026_MAIN_X         = (0.2,  0.8)
+SEPT2026_MAIN_Y         = (-0.4, 0.4)
+SEPT2026_MAIN_Z         = (1.4,  2.0)
+SEPT2026_MAIN_INTENSITY = (0.6,  1.0)
+SEPT2026_FILL_INTENSITY = (0.1,  0.35)
+
+
+def sample_lighting_sept2026(rng):
+    """The sampler of 2026-09 (before ccbf0b5), which the teleop-sorting_v2 demos were recorded with.
+    No headlight keys: the avatar randomizes those from the episode seed."""
+    intensity = rng.uniform(*SEPT2026_MAIN_INTENSITY)
+    warmth    = rng.uniform(*LIGHT_MAIN_WARMTH)
+
+    def clamp(v): return max(0.0, min(1.0, v))
+
+    main_diffuse  = [clamp(intensity * (1.0 + 0.15 * warmth)),
+                     clamp(intensity * (1.0 + 0.05 * warmth)),
+                     clamp(intensity * (1.0 - 0.20 * warmth))]
+    fill_i = rng.uniform(*SEPT2026_FILL_INTENSITY)
+    return {
+        "main_pos":      [rng.uniform(*SEPT2026_MAIN_X), rng.uniform(*SEPT2026_MAIN_Y), rng.uniform(*SEPT2026_MAIN_Z)],
+        "main_diffuse":  main_diffuse,
+        "main_specular": [clamp(v * 0.25) for v in main_diffuse],
+        "fill_diffuse":  [fill_i, fill_i, fill_i],
+    }
+
+
+LIGHTING_PROFILES = {"current": sample_lighting, "sept2026": sample_lighting_sept2026}
+
+
 def sample_positions(n, bin_positions, spawn, rng):
     x_range = spawn["x_range"]
     y_range = spawn["y_range"]
@@ -399,11 +429,11 @@ def load_grid(path: Path, object_names) -> tuple[list, dict]:
     return cells, park
 
 
-def fixed_lighting(lighting_seed: int) -> dict:
-    return sample_lighting(random.Random(lighting_seed))
+def fixed_lighting(lighting_seed: int, profile: str = "current") -> dict:
+    return LIGHTING_PROFILES[profile](random.Random(lighting_seed))
 
 
-def grid_episode(cell, defs_by_name, bin_mapping, park, lighting, rng):
+def grid_episode(cell, defs_by_name, bin_mapping, park, lighting, rng, lighting_profile="current"):
     """Entry objects at their grid poses; every other role=object body parked so nothing
     is left where the previous episode put it."""
     used = {c["object"] for c in cell}
@@ -444,7 +474,7 @@ def grid_episode(cell, defs_by_name, bin_mapping, park, lighting, rng):
         "color_bin_mapping": json.dumps(bin_mapping),
         "objects":           objects,
         "parked":            parked,
-        "lighting":          lighting if lighting is not None else sample_lighting(rng),
+        "lighting":          lighting if lighting is not None else LIGHTING_PROFILES[lighting_profile](rng),
     }
 
 
@@ -577,7 +607,7 @@ def build_model_paths(sim_cfg: dict) -> dict:
 
 def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=True,
         spawn_mode_override=None, grid_file=None, grid_repeat=1, randomize_lighting=False,
-        lighting_seed=0, served_log=None):
+        lighting_seed=0, served_log=None, lighting_profile="current"):
     sim_cfg, spawn = resolve_merged_config(sim_config_path)
     base_dir       = Path(sim_config_path).parent
     defs           = build_object_defs(sim_cfg, base_dir)
@@ -619,7 +649,7 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
         except Exception as e:
             log.error("Cannot load grid file %s: %s", grid_file, e)
             sys.exit(1)
-        grid_lighting = None if randomize_lighting else fixed_lighting(lighting_seed)
+        grid_lighting = None if randomize_lighting else fixed_lighting(lighting_seed, lighting_profile)
         log.info("GRID MODE: %d cell(s) x %d repeat(s) = %d episodes, %s, lighting %s.",
                  len(grid_cells), grid_repeat, len(grid_cells) * grid_repeat,
                  "looping" if replay_loop else "then exit",
@@ -697,7 +727,7 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
                     seed    = random.randint(0, 2**31 - 1)
                     rng     = random.Random(seed)
                     episode = grid_episode(grid_cells[gi], defs_by_name, bin_mapping,
-                                           grid_park, grid_lighting, rng)
+                                           grid_park, grid_lighting, rng, lighting_profile)
                     episode["seed"]         = seed
                     episode["grid_index"]   = gi
                     episode["repeat_index"] = ri
@@ -816,6 +846,10 @@ if __name__ == "__main__":
         help="Grid mode: randomize lighting per episode (default: fixed lighting).",
     )
     parser.add_argument(
+        "--lighting-profile", choices=("current", "sept2026"), default="current",
+        help="Grid mode: lighting sampler. sept2026 = the one teleop-sorting_v2 was recorded with (before ccbf0b5).",
+    )
+    parser.add_argument(
         "--lighting-seed", type=int, default=0,
         help="Grid mode: seed of the fixed lighting (default 0).",
     )
@@ -832,4 +866,4 @@ if __name__ == "__main__":
     run(args.sim_config, args.n_objects, replay_folders=replay, replay_loop=not args.no_loop,
         spawn_mode_override=args.spawn_mode, grid_file=args.grid_file, grid_repeat=args.repeat,
         randomize_lighting=args.randomize_lighting, lighting_seed=args.lighting_seed,
-        served_log=args.served_log)
+        served_log=args.served_log, lighting_profile=args.lighting_profile)
