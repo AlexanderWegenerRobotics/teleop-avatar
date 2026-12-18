@@ -217,6 +217,7 @@ private:
 private:
     Eigen::Vector3d workspace_min_;
     Eigen::Vector3d workspace_max_;
+    std::vector<std::pair<Eigen::Vector3d, double>> workspace_halfspaces_;
     double table_height_world_;
     double table_safety_margin_;
     double max_command_velocity_;

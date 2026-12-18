@@ -12,6 +12,9 @@ spawn:
   min_object_dist: 0.12
   min_bin_dist: 0.20
   scale_range: [0.90, 1.10]
+  table_z: 0.702
+  rest_gap: 0.001
+  fallen: {prob: 0.7, min_pose_prob: 0.05, parts: all}
 
 objects:
   - name: board
@@ -31,8 +34,10 @@ objects:
     body_name: environment_fixture
     model_path: "../models/mujoco/props/enviroment_fixture.xml"
     pose:
-      position: [0.68, 0.3, 0.7]
+      position: [0.76, -0.24, 0.7]
       orientation: [0, 0, 0, 1]
+      #position: [0.68, 0.3, 0.7]
+      #orientation: [0, 0, 0, 1]
 
   - name: peg_1_1
     type: dynamic

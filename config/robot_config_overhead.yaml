@@ -66,7 +66,7 @@ devices:
       - [1,  0,  0]
       - [0, -1,  0]
       - [0,  0, -1]
-    q0: [-0.7379, -0.7329, 1.7052, -1.9235, -0.8584, 1.8470, -1.9474]   # supervisor's q_initial 13 cm higher; original: [-0.677121, -0.670834, 1.54547, -1.75854, -0.891719, 1.78546, -2.17301]
+    q0: [-0.833, -1.440, 1.516, -2.014, -1.712, 1.565, -1.13]
     #max_torque: [87, 87, 87, 87, 12, 12, 12]
     #max_torque_rate: [1000, 1000, 1000, 1000, 1000, 1000, 1000]
     max_torque: [70, 70, 70, 70, 10, 10, 10]
@@ -84,8 +84,8 @@ devices:
       kd_idle:  [32,  32,  32,  32,  19,  16,   9]
       kp_cart: [800, 800, 800, 50, 50, 50]
       kd_cart: [40, 40, 40, 12, 12, 12]
-      eta_lin: 0.9
-      eta_rot: 0.9
+      eta_lin: 1.0
+      eta_rot: 1.0
       ff_force_max: 30.0     # N
       ff_torque_max: 8.0     # Nm
       friction:              # sim frictionloss (1.14 Nm on j1-4) stays above the ff
@@ -112,95 +112,15 @@ devices:
         k_lateral: 0.0
         side_dir: [0.0, -1.0, 0.0]
         k_side: 0.2
-        k_obstacle: 1.0
-        obstacle_d_min: 0.0
-        obstacle_d_safe: 0.05
-        obstacles:
-          - {min: [0.136, 0.065, 0.0], max: [0.216, 0.145, 1.75]}
-        arm_spheres:
-          - {frame: joint1, p: [0.031, -0.078, -0.085], r: 0.065}
-          - {frame: joint1, p: [0.038, -0.013, 0.006], r: 0.064}
-          - {frame: joint1, p: [0.012, -0.103, 0.018], r: 0.065}
-          - {frame: joint1, p: [0.041, -0.015, -0.170], r: 0.061}
-          - {frame: joint1, p: [-0.014, 0.038, -0.165], r: 0.061}
-          - {frame: joint1, p: [-0.031, -0.043, -0.161], r: 0.067}
-          - {frame: joint1, p: [-0.031, -0.021, 0.027], r: 0.063}
-          - {frame: joint1, p: [-0.043, 0.008, -0.071], r: 0.064}
-          - {frame: joint1, p: [0.039, 0.018, -0.086], r: 0.061}
-          - {frame: joint1, p: [-0.041, -0.085, -0.040], r: 0.066}
-          - {frame: joint2, p: [-0.028, 0.029, 0.015], r: 0.057}
-          - {frame: joint2, p: [-0.044, -0.161, -0.012], r: 0.070}
-          - {frame: joint2, p: [-0.031, -0.054, -0.018], r: 0.066}
-          - {frame: joint2, p: [-0.018, 0.033, 0.095], r: 0.056}
-          - {frame: joint2, p: [0.043, -0.088, -0.013], r: 0.065}
-          - {frame: joint2, p: [0.017, -0.169, -0.037], r: 0.064}
-          - {frame: joint2, p: [0.035, -0.081, 0.076], r: 0.061}
-          - {frame: joint2, p: [0.028, -0.002, 0.108], r: 0.057}
-          - {frame: joint2, p: [-0.039, -0.115, 0.059], r: 0.059}
-          - {frame: joint2, p: [0.042, 0.014, 0.022], r: 0.061}
-          - {frame: joint2, p: [-0.045, -0.035, 0.078], r: 0.057}
-          - {frame: joint2, p: [0.021, -0.173, 0.040], r: 0.064}
-          - {frame: joint3, p: [0.091, 0.017, 0.035], r: 0.065}
-          - {frame: joint3, p: [-0.003, -0.023, -0.026], r: 0.066}
-          - {frame: joint3, p: [0.096, 0.091, -0.001], r: 0.068}
-          - {frame: joint3, p: [0.033, 0.062, -0.085], r: 0.066}
-          - {frame: joint3, p: [0.104, 0.007, -0.042], r: 0.066}
-          - {frame: joint3, p: [-0.036, 0.004, -0.098], r: 0.067}
-          - {frame: joint3, p: [0.032, -0.028, -0.103], r: 0.063}
-          - {frame: joint3, p: [0.017, 0.053, 0.003], r: 0.067}
-          - {frame: joint4, p: [-0.023, -0.008, 0.091], r: 0.069}
-          - {frame: joint4, p: [-0.084, 0.094, 0.051], r: 0.069}
-          - {frame: joint4, p: [0.016, 0.024, -0.008], r: 0.066}
-          - {frame: joint4, p: [-0.037, 0.103, -0.018], r: 0.065}
-          - {frame: joint4, p: [0.019, -0.036, 0.035], r: 0.069}
-          - {frame: joint4, p: [-0.114, 0.090, -0.024], r: 0.068}
-          - {frame: joint4, p: [-0.079, 0.008, 0.003], r: 0.069}
-          - {frame: joint4, p: [0.013, 0.051, 0.070], r: 0.067}
-          - {frame: joint5, p: [0.025, -0.021, -0.154], r: 0.060}
-          - {frame: joint5, p: [-0.038, 0.094, -0.039], r: 0.057}
-          - {frame: joint5, p: [-0.049, 0.014, -0.165], r: 0.064}
-          - {frame: joint5, p: [-0.029, 0.087, -0.124], r: 0.063}
-          - {frame: joint5, p: [0.038, 0.008, -0.075], r: 0.064}
-          - {frame: joint5, p: [0.041, 0.045, 0.009], r: 0.062}
-          - {frame: joint5, p: [-0.038, 0.006, -0.077], r: 0.056}
-          - {frame: joint5, p: [-0.023, 0.024, 0.015], r: 0.060}
-          - {frame: joint5, p: [-0.016, -0.037, -0.237], r: 0.060}
-          - {frame: joint5, p: [0.030, 0.069, -0.173], r: 0.062}
-          - {frame: joint5, p: [0.041, 0.005, -0.240], r: 0.056}
-          - {frame: joint5, p: [0.001, 0.109, 0.023], r: 0.060}
-          - {frame: joint5, p: [-0.027, 0.042, -0.239], r: 0.062}
-          - {frame: joint5, p: [0.037, 0.093, -0.068], r: 0.062}
-          - {frame: joint6, p: [0.063, 0.034, 0.044], r: 0.055}
-          - {frame: joint6, p: [0.110, -0.034, 0.018], r: 0.055}
-          - {frame: joint6, p: [-0.017, -0.010, -0.015], r: 0.059}
-          - {frame: joint6, p: [-0.019, 0.022, 0.031], r: 0.057}
-          - {frame: joint6, p: [0.047, 0.058, -0.017], r: 0.054}
-          - {frame: joint6, p: [0.021, -0.038, 0.031], r: 0.059}
-          - {frame: joint6, p: [0.114, 0.047, -0.005], r: 0.055}
-          - {frame: joint6, p: [0.076, -0.028, -0.034], r: 0.057}
-          - {frame: joint7, p: [0.027, -0.009, 0.057], r: 0.043}
-          - {frame: joint7, p: [-0.023, 0.024, 0.077], r: 0.045}
-          - {frame: joint7, p: [0.014, -0.019, 0.100], r: 0.044}
-          - {frame: joint7, p: [-0.027, -0.026, 0.072], r: 0.043}
-          - {frame: joint7, p: [0.025, 0.057, 0.082], r: 0.045}
-          - {frame: joint7, p: [0.060, 0.031, 0.085], r: 0.042}
-          - {frame: flange, p: [0.052, 0.053, -0.003], r: 0.046}
-          - {frame: flange, p: [-0.034, -0.060, 0.005], r: 0.045}
-          - {frame: flange, p: [-0.060, -0.059, 0.049], r: 0.042}
-          - {frame: flange, p: [0.021, 0.024, 0.049], r: 0.045}
-          - {frame: flange, p: [0.062, 0.060, 0.047], r: 0.042}
-          - {frame: flange, p: [-0.054, -0.023, 0.004], r: 0.044}
-          - {frame: flange, p: [-0.015, -0.019, 0.052], r: 0.046}
-          - {frame: flange, p: [0.007, 0.004, -0.005], r: 0.047}
-          - {frame: flange, p: [-0.010, -0.010, 0.080], r: 0.035}
-          - {frame: flange, p: [0.010, 0.010, 0.080], r: 0.035}
       kp_joint_limit: [30, 28, 26, 22, 4, 8, 10]
       kd_joint_limit: [1.8, 1.6, 1.5, 1.35, 0.3, 0.5, 0.8]
       torque_rate_margin: 0.9
 
     safety:
       workspace_min: [0.30, 0.00, 0.90]
-      workspace_max: [0.75, 0.65, 1.30]
+      workspace_max: [0.75, 0.50, 1.30]
+      workspace_halfspaces:
+        - {n: [1.0, 1.0, 0.0], d: 0.98}
       table_height_world: 0.90
       ee_fingertip_length: 0.111        # remote: 0.0, 0.127
       table_probes:
@@ -211,9 +131,9 @@ devices:
         - {frame: joint7, p: [0.057, 0.057, 0.085], r: 0.057}
       table_safety_margin: 0.0          # remote: 0.01
       max_command_velocity: 0.8  #1.0
-      max_command_angular_velocity: 2.0 #4.0
+      max_command_angular_velocity: 1.0 #2.0
       max_command_acceleration: 9.0          # m/s^2
-      max_command_angular_acceleration: 25.0 # rad/s^2
+      max_command_angular_acceleration: 10.0 # rad/s^2, 5 = smoothest, 25 = most direct
       max_target_lead: 0.05
       max_target_lead_rot: 0.08
       max_tilt_angle: 1.74533

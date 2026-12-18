@@ -301,6 +301,15 @@ ArmControl::ArmControl(const YAML::Node& device_config, const std::string& sessi
         device_config["safety"]["workspace_max"][1].as<double>(),
         device_config["safety"]["workspace_max"][2].as<double>()
     );
+    if (device_config["safety"]["workspace_halfspaces"]) {
+        for (const auto& h : device_config["safety"]["workspace_halfspaces"]) {
+            const Eigen::Vector3d n(h["n"][0].as<double>(), h["n"][1].as<double>(), h["n"][2].as<double>());
+            const double d = h["d"].as<double>();
+            if (n.squaredNorm() < 1e-12) continue;
+            workspace_halfspaces_.emplace_back(n, d);
+            std::cout << "[INFO] " << name_ << ": workspace half-space " << n.transpose() << " . p <= " << d << std::endl;
+        }
+    }
     table_height_world_ = device_config["safety"]["table_height_world"].as<double>();
     table_safety_margin_ = device_config["safety"]["table_safety_margin"].as<double>();
     max_command_velocity_ = device_config["safety"]["max_command_velocity"].as<double>();
@@ -1745,6 +1754,13 @@ void ArmControl::validateTargetPose(Eigen::Isometry3d& T_target) {
 
     Eigen::Vector3d p_world = T_base_.rotation() * p_target + T_base_.translation();
     p_world = p_world.cwiseMax(workspace_min_).cwiseMin(workspace_max_);
+    if (!workspace_halfspaces_.empty()) {
+        for (const auto& [n, d] : workspace_halfspaces_) {
+            const double excess = n.dot(p_world) - d;
+            if (excess > 0.0) p_world -= (excess / n.squaredNorm()) * n;
+        }
+        p_world = p_world.cwiseMax(workspace_min_).cwiseMin(workspace_max_);
+    }
     double min_world_z = table_height_world_ + table_safety_margin_
                        + std::max(fingertipDropBelowEE(q_target.toRotationMatrix()), wristDropBelowEE(q_target.toRotationMatrix()));
     if (p_world.z() < min_world_z)

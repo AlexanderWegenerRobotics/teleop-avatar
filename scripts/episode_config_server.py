@@ -7,6 +7,11 @@ spawn modes: random (sorting) | fixed (task-config poses, scale 1.0, sends quat)
                    reply also carries grid_index / repeat_index)
 spares: role=object entries with `spare: true` in the task config. Their task-config pose is
         the parking pose (under the table); unused spares are sent in "parked".
+fallen (scatter): spawn.fallen {prob, min_pose_prob, parts}: each part (spares too) lies in a stable
+        resting pose (scatter_spawn.resting_poses, the regrasp planner's model) with probability prob,
+        drawn by pose probability among the non-upright poses >= min_pose_prob, else upright.
+        spawn.table_z (table top) and spawn.rest_gap: every part is sent at the height where its lowest
+        point is rest_gap above the table, with its full orientation (quat).
 """
 
 import argparse
@@ -131,6 +136,7 @@ def build_object_defs(sim_cfg: dict, base_dir: Path = None) -> list:
                 "default_quat": quat,
                 "spare":      bool(obj.get("spare", False)),
                 "fp":         _footprint(obj, quat or [1, 0, 0, 0], base_dir),
+                "xml":        (base_dir / obj["model_path"]).resolve() if base_dir and obj.get("model_path") else None,
             })
     if not objects:
         log.warning("No objects with role=object found — check your task config.")
@@ -301,22 +307,80 @@ def fixed_episode(all_objects, bin_mapping, n_objects, rng, spares=()):
     }
 
 
+POSE_REDRAWS = 3
+POSE_CALL_S = 0.1
+
+_RESTS = {}
+
+
+def _rests(obj):
+    """Resting-pose classes of the object's model, computed once per model."""
+    key = str(obj["xml"])
+    if key not in _RESTS:
+        _RESTS[key] = scatter_spawn.resting_poses(obj["xml"])
+    return _RESTS[key]
+
+
+def _fallen_applies(name, parts):
+    if parts in (None, "all"):
+        return True
+    base = name[len("spare_"):] if name.startswith("spare_") else name
+    return any(base == p or base.startswith(p + "_") for p in parts)
+
+
+def _draw_poses(objs, spawn, rng):
+    """Per object: None (upright, task-config orientation) or {quat, fp, rest} of a fallen resting pose.
+    No random draws at all when fallen.prob is 0, so upright-only runs keep their seeds' layouts."""
+    fallen = spawn.get("fallen") or {}
+    prob = float(fallen.get("prob", 0.0))
+    out = {}
+    for obj in objs:
+        pose = None
+        if prob > 0.0 and _fallen_applies(obj["name"], fallen.get("parts", "all")) and rng.random() < prob:
+            got = scatter_spawn.draw_fallen(_rests(obj), float(fallen.get("min_pose_prob", 0.05)), rng)
+            if got is not None:
+                rest, q = got
+                pose = {"quat": q, "rest": rest, "fp": scatter_spawn.footprint(obj["xml"], q)}
+        out[obj["name"]] = pose
+    return out
+
+
 def scatter_episode(required, spares, obstacles, bin_mapping, spawn, rng):
-    """All required parts plus a random subset of the spare pool, collision-free, scale 1.0.
-    If a layout with k spares cannot be found, k is reduced; required parts are never dropped."""
+    """All required parts plus a random subset of the spare pool, collision-free, scale 1.0, each upright
+    or in a fallen resting pose (spawn.fallen). If no layout is found, spares are dropped one by one first
+    (so the drawn poses keep their probabilities), then the required parts' poses are redrawn; required parts
+    are never dropped. With fallen parts every try is capped at POSE_CALL_S and the spares at
+    spawn.time_budget_s in total (the Avatar waits 1 s for the reply); the last redraw has no time limit."""
     lo, hi = spawn.get("spares", [0, 0])
     hi = min(int(hi), len(spares))
     lo = min(int(lo), hi)
     n_spare = rng.randint(lo, hi) if hi > 0 else 0
     chosen = rng.sample(spares, n_spare)
 
-    layout = None
+    layout, poses = None, {}
+    fallen_on = float((spawn.get("fallen") or {}).get("prob", 0.0)) > 0.0
+    budget = float(spawn.get("time_budget_s", 0.4))
+    deadline = time.perf_counter() + budget if fallen_on else None
+
+    def attempt(objs, limit, poses):
+        parts = [{**o, "fp": poses[o["name"]]["fp"] if poses[o["name"]] else o["fp"]} for o in objs]
+        return scatter_spawn.scatter(parts, obstacles, spawn, rng, deadline=limit)
+
+    poses = _draw_poses(required + chosen, spawn, rng)
     while True:
-        layout = scatter_spawn.scatter(required + chosen, obstacles, spawn, rng)
+        limit = min(deadline, time.perf_counter() + POSE_CALL_S) if fallen_on else None
+        layout = attempt(required + chosen, limit, poses)
         if layout is not None or not chosen:
             break
         log.warning("scatter: no layout with %d spares, retrying with %d", len(chosen), len(chosen) - 1)
         chosen = chosen[:-1]
+    for k in range(POSE_REDRAWS if fallen_on and layout is None else 0):
+        log.warning("scatter: no layout for these resting poses, redrawing (%d)", k + 1)
+        poses = _draw_poses(required, spawn, rng)
+        limit = min(deadline, time.perf_counter() + POSE_CALL_S) if k < POSE_REDRAWS - 1 else None
+        layout = attempt(required, limit, poses)
+        if layout is not None:
+            break
 
     if layout is None:
         log.error("scatter: no collision-free layout for the required parts; using task-config poses. "
@@ -330,8 +394,13 @@ def scatter_episode(required, spares, obstacles, bin_mapping, spawn, rng):
     spawned = []
     for obj in active:
         x, y, yaw = layout[obj["name"]]
-        quat = scatter_spawn.quat_mul(scatter_spawn.yaw_quat(yaw), obj["default_quat"])
-        z = obj["default_pos"][2] if not obj["spare"] else table_z.get(obj["model_path"], spawn["z"])
+        pose = poses.get(obj["name"])
+        quat = scatter_spawn.quat_mul(scatter_spawn.yaw_quat(yaw), pose["quat"] if pose else obj["default_quat"])
+        if "table_z" in spawn:
+            fp = pose["fp"] if pose else obj["fp"]
+            z = float(spawn["table_z"]) + float(spawn.get("rest_gap", 0.001)) - fp[4]
+        else:
+            z = obj["default_pos"][2] if not obj["spare"] else table_z.get(obj["model_path"], spawn["z"])
         spawned.append({
             "name":       obj["name"],
             "color":      obj["color"],
@@ -340,6 +409,7 @@ def scatter_episode(required, spares, obstacles, bin_mapping, spawn, rng):
             "yaw":   scatter_spawn.yaw_of(quat),
             "scale": 1.0,
             "quat":  quat,
+            "fallen": pose is not None,
         })
     chosen_names = {o["name"] for o in chosen}
     return {
@@ -635,6 +705,16 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
             sys.exit(1)
         if len(obstacles) == 0:
             log.warning("scatter: no board/fixture/bin obstacles found")
+        fallen = spawn.get("fallen") or {}
+        if float(fallen.get("prob", 0.0)) > 0.0:
+            if "table_z" not in spawn:
+                log.error("spawn.fallen needs spawn.table_z (table top height) so lying parts are sent at their resting height")
+                sys.exit(1)
+            for o in defs:
+                if _fallen_applies(o["name"], fallen.get("parts", "all")):
+                    rests = _rests(o)
+                    log.info("fallen: %s resting poses %s", o["name"],
+                             ["%s%.3f" % ("upright " if k["upright"] else "", k["prob"]) for k in rests])
 
     grid_cells, grid_park, grid_lighting = [], {}, None
     if spawn_mode == "grid":
@@ -761,9 +841,9 @@ def run(sim_config_path, n_objects_override, replay_folders=None, replay_loop=Tr
                     names,
                 )
                 for o in episode["objects"]:
-                    log.info("  %s (%s) -> (%.3f, %.3f, %.3f) yaw=%.1f° scale=%.2f",
+                    log.info("  %s (%s) -> (%.3f, %.3f, %.3f) yaw=%.1f° scale=%.2f%s",
                              o["name"], o["color"], o["x"], o["y"], o["z"],
-                             math.degrees(o["yaw"]), o["scale"])
+                             math.degrees(o["yaw"]), o["scale"], " fallen" if o.get("fallen") else "")
                 lt = episode["lighting"]
                 mp = lt["main_pos"]
                 log.info(

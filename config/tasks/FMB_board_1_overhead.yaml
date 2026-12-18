@@ -1,8 +1,9 @@
 # Task: FMB Board 1 assembly, overhead rig (inverted FR3 next to the pole, table top z 0.90)
-# Board in the far corner of the reachable area, no fixture (does not fit together with scattered pegs).
+# Board centered low in the reachable band: all holes >= 60 mm inside the pole line (x + y <= 0.96)
+# and >= 180 mm from the y edge (0.45); board edge stays on the table (y >= 0.065). No fixture.
 # region: reachable at grasp (EE z 1.04) and insertion (EE z 1.10) height, from the posture optimizer
-# incl. the pole term, 1 cm inset. keep_out: outline of the arm/hand below z 1.035 at q0 (+1 cm),
-# so the home pose never touches a spawned part (obstacle_gap is added on top).
+# incl. the pole term, 1 cm inset. No keep_out needed: at the raised q0 nothing of the arm hangs
+# low enough over the region. Gaps are tighter than desk so 4 pegs fit next to the board.
 # Spares are parked on the floor under the table.
 
 spawn:
@@ -32,19 +33,17 @@ spawn:
     - [0.323, 0.322]
     - [0.319, 0.356]
     - [0.288, 0.389]
-  keep_out:
-    - [[0.347, -0.088], [0.276, -0.018], [0.266, -0.007], [0.266, 0.002], [0.365, 0.096], [0.394, 0.114], [0.422, 0.117], [0.446, 0.106], [0.459, 0.090], [0.466, 0.060], [0.461, 0.043], [0.446, 0.015], [0.399, -0.042], [0.362, -0.084]]
-    - [[0.495, 0.092], [0.467, 0.098], [0.451, 0.110], [0.437, 0.138], [0.439, 0.166], [0.450, 0.185], [0.467, 0.201], [0.529, 0.249], [0.552, 0.260], [0.574, 0.240], [0.612, 0.182], [0.620, 0.150], [0.618, 0.139], [0.604, 0.123], [0.592, 0.117]]
-    - [[0.516, 0.218], [0.498, 0.232], [0.481, 0.266], [0.502, 0.289], [0.528, 0.297], [0.557, 0.263], [0.560, 0.251], [0.556, 0.244]]
-    - [[0.480, 0.253], [0.465, 0.268], [0.437, 0.328], [0.442, 0.338], [0.466, 0.355], [0.477, 0.357], [0.515, 0.327], [0.537, 0.296], [0.523, 0.272], [0.496, 0.255]]
   z: 0.913
   yaw_range: [0.0, 6.2832]
-  object_gap: 0.04
-  obstacle_gap: 0.03
+  object_gap: 0.025
+  obstacle_gap: 0.015
   spares: [0, 1]
   min_object_dist: 0.12
   min_bin_dist: 0.20
   scale_range: [0.90, 1.10]
+  table_z: 0.900
+  rest_gap: 0.001
+  fallen: {prob: 0.0, min_pose_prob: 0.05, parts: all}
 
 objects:
   - name: board
@@ -54,7 +53,7 @@ objects:
     body_name: board_v1
     model_path: "../models/mujoco/props/board_1/board_v1.xml"
     pose:
-      position: [0.660, 0.140, 0.898]
+      position: [0.550, 0.190, 0.898]
       orientation: [1, 0, 0, 0]
 
   - name: peg_1_1
@@ -64,7 +63,7 @@ objects:
     body_name: peg_v1_1
     model_path: "../models/mujoco/props/board_1/peg_v1_1.xml"
     pose:
-      position: [0.331, 0.419, 0.913]
+      position: [0.493, 0.380, 0.913]
       orientation: [1, 0, 0, 0]
 
   - name: peg_1_2
@@ -74,7 +73,7 @@ objects:
     body_name: peg_v1_1
     model_path: "../models/mujoco/props/board_1/peg_v1_1.xml"
     pose:
-      position: [0.394, 0.222, 0.913]
+      position: [0.696, 0.128, 0.913]
       orientation: [1, 0, 0, 0]
 
   - name: peg_3_1
@@ -84,7 +83,7 @@ objects:
     body_name: peg_v1_3
     model_path: "../models/mujoco/props/board_1/peg_v1_3.xml"
     pose:
-      position: [0.505, 0.346, 0.913]
+      position: [0.350, 0.429, 0.913]
       orientation: [1, 0, 0, 0]
 
   - name: peg_4_1
@@ -94,7 +93,7 @@ objects:
     body_name: peg_v1_4
     model_path: "../models/mujoco/props/board_1/peg_v1_4.xml"
     pose:
-      position: [0.478, 0.186, 0.913]
+      position: [0.398, 0.256, 0.913]
       orientation: [1, 0, 0, 0]
 
   - name: spare_peg_1_a
