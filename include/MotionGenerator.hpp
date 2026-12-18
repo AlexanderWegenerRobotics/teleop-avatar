@@ -31,28 +31,7 @@ struct InterpolatorConfig {
     double joint_vel_margin = 0.85;
 };
 
-struct IkConfig {
-    Eigen::Vector3d              Kp_p{6.0, 6.0, 6.0};   // task pos gain (1/s)
-    double                       Kp_o{4.0};              // task ori gain (1/s)
-    double                       v_lin_max{0.5};         // Cartesian linear speed cap (m/s)
-    double                       v_ang_max{0.8};         // Cartesian angular speed cap (rad/s)
-    double                       lambda{0.01};           // Levenberg–Marquardt damping
-    Eigen::Matrix<double,7,1>    Kp_posture = Eigen::Matrix<double,7,1>::Constant(0.0001);  // posture weight (soft, << Wtask)
-    Eigen::Matrix<double,7,1>    q0         = Eigen::Matrix<double,7,1>::Zero();
-    // FR3 limits
-    Eigen::Matrix<double,7,1>    qd_max     = (Eigen::Matrix<double,7,1>()
-                                                << 2.62, 2.62, 2.62, 2.62,
-                                                   5.26, 4.18, 5.26).finished();
-    Eigen::Matrix<double,7,1>    q_min      = Eigen::Matrix<double,7,1>::Constant(-3.0);
-    Eigen::Matrix<double,7,1>    q_max      = Eigen::Matrix<double,7,1>::Constant( 3.0);
-    double                       T_brake{0.10}; // position-limit braking horizon (s)
-    double                       a_max{10.0};   // per-joint accel cap (rad/s^2)
-    double                       gamma{0.05};   // joint-limit safety buffer (rad)
-    Eigen::Matrix<double,6,1>    Wtask = Eigen::Matrix<double,6,1>::Ones(); // task weights
-
-};
-
-// Joint/Cartesian trajectory interpolation plus resolved-rate IK.
+// Joint/Cartesian trajectory interpolation.
 class MotionGenerator {
 public:
     explicit MotionGenerator(const InterpolatorConfig& config);
@@ -80,26 +59,6 @@ public:
     }
     void reset();
 
-    void setIkConfig(const IkConfig& c);
-
-    // Call on ENGAGED entry to avoid a jump.
-    void seedJointReference(const Eigen::Matrix<double,7,1>& q);
-
-    void setIkPosture(const Eigen::Matrix<double,7,1>& q_posture);
-
-    // Base frame.
-    void setCartesianGoal(const Eigen::Isometry3d& X_d);
-    Eigen::Isometry3d getCartesianGoal() const;
-
-    // One resolved-rate step (state thread). J and x in base frame; returns q_ref.
-    Eigen::Matrix<double,7,1> stepIk(const Eigen::Matrix<double,7,1>& q,
-                                      const Eigen::Matrix<double,6,7>& J,
-                                      const Eigen::Isometry3d& x,
-                                      double dt);
-
-    Eigen::Matrix<double,7,1> getJointReference()    const;
-    Eigen::Matrix<double,7,1> getVelocityReference() const;
-
 private:
     int    computeJointSteps    (const Eigen::VectorXd& q_start, const Eigen::VectorXd& q_end,
                                  ProfileType profile)                                             const;
@@ -125,11 +84,4 @@ private:
     std::vector<Eigen::Isometry3d> cartesian_waypoints_;
     int                            cartesian_idx_ = 0;
     Eigen::Matrix<double, 6, 1>    cartesian_vel_ = Eigen::Matrix<double, 6, 1>::Zero();
-
-    mutable std::mutex          ik_mtx_;
-    IkConfig                    ik_cfg_;
-    Eigen::Matrix<double,7,1>   q_ref_     = Eigen::Matrix<double,7,1>::Zero();
-    Eigen::Matrix<double,7,1>   u_prev_    = Eigen::Matrix<double,7,1>::Zero();
-    Eigen::Isometry3d           X_goal_    = Eigen::Isometry3d::Identity();
-    bool                        ik_seeded_ = false;
 };

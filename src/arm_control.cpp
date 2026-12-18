@@ -213,34 +213,6 @@ ArmControl::ArmControl(const YAML::Node& device_config, const std::string& sessi
             const auto v = p["side_dir"].as<std::vector<double>>();
             if (v.size() == 3) posture_cfg_.side_dir = {v[0], v[1], v[2]};
         }
-        if (p["k_obstacle"])        posture_cfg_.k_obstacle        = p["k_obstacle"].as<double>();
-        if (p["obstacle_d_min"])    posture_cfg_.obstacle_d_min    = p["obstacle_d_min"].as<double>();
-        if (p["obstacle_d_safe"])   posture_cfg_.obstacle_d_safe   = p["obstacle_d_safe"].as<double>();
-        if (p["obstacles"]) {
-            for (const auto& ob : p["obstacles"]) {
-                const auto lo = ob["min"].as<std::vector<double>>();
-                const auto hi = ob["max"].as<std::vector<double>>();
-                posture_cfg_.obstacles.push_back({Eigen::Vector3d(lo[0], lo[1], lo[2]), Eigen::Vector3d(hi[0], hi[1], hi[2])});
-            }
-        }
-        if (p["arm_spheres"]) {
-            const auto& kFrames = frameNames();
-            for (const auto& sp : p["arm_spheres"]) {
-                const auto it = kFrames.find(sp["frame"].as<std::string>());
-                if (it == kFrames.end()) {
-                    std::cout << "[WARN] " << name_ << ": unknown arm_spheres frame '"
-                              << sp["frame"].as<std::string>() << "' - skipped." << std::endl;
-                    continue;
-                }
-                const auto c = sp["p"].as<std::vector<double>>();
-                posture_cfg_.arm_spheres.push_back({it->second, Eigen::Vector3d(c[0], c[1], c[2]), sp["r"].as<double>()});
-            }
-        }
-        if (!posture_cfg_.obstacles.empty() && !posture_cfg_.arm_spheres.empty())
-            std::cout << "[INFO] " << name_ << ": posture keeps " << posture_cfg_.arm_spheres.size()
-                      << " arm spheres >= " << posture_cfg_.obstacle_d_min * 1000.0 << " mm from "
-                      << posture_cfg_.obstacles.size() << " obstacle(s), cost below "
-                      << posture_cfg_.obstacle_d_safe * 1000.0 << " mm (k " << posture_cfg_.k_obstacle << ")" << std::endl;
     }
     std::cout << "[INFO] " << name_ << ": nullspace posture "
               << (posture_cfg_.enabled ? "enabled" : "disabled (q0 hold)")
@@ -356,44 +328,6 @@ ArmControl::ArmControl(const YAML::Node& device_config, const std::string& sessi
     max_tilt_angle_ = device_config["safety"]["max_tilt_angle"].as<double>();
     cmd_dt_ = 1.0 / static_cast<double>(device_config["transmission"]["frequency"].as<int>());
 
-    control_mode_ = ControlMode::CARTESIAN_IMPEDANCE;
-    if (device_config["control_mode"]) {
-        std::string mode_str = device_config["control_mode"].as<std::string>();
-        if (mode_str == "joint_ik") {
-            control_mode_ = ControlMode::JOINT_IK;
-            std::cout << "[INFO] " << name_ << ": control mode = JOINT_IK" << std::endl;
-        } else {
-            std::cout << "[INFO] " << name_ << ": control mode = CARTESIAN_IMPEDANCE" << std::endl;
-        }
-    }
-
-    {
-        IkConfig ik_cfg;
-        ik_cfg.q0    = q0_;
-        ik_cfg.q_min = q_soft_min_;
-        ik_cfg.q_max = q_soft_max_;
-        ik_cfg.qd_max = (Eigen::Matrix<double,7,1>() << 2.175, 2.175, 2.175, 2.175, 2.610, 2.610, 2.610).finished();
-
-        if (device_config["ik"]) {
-            const auto& ik = device_config["ik"];
-            if (ik["kp_p"]) {
-                auto v = ik["kp_p"].as<std::vector<double>>();
-                ik_cfg.Kp_p = Eigen::Vector3d(v[0], v[1], v[2]);
-            }
-            if (ik["kp_o"])       ik_cfg.Kp_o     = ik["kp_o"].as<double>();
-            if (ik["v_lin_max"])  ik_cfg.v_lin_max = ik["v_lin_max"].as<double>();
-            if (ik["v_ang_max"])  ik_cfg.v_ang_max = ik["v_ang_max"].as<double>();
-            if (ik["lambda"])     ik_cfg.lambda    = ik["lambda"].as<double>();
-            if (ik["kp_posture"]) ik_cfg.Kp_posture = yamlToVector<7>(ik["kp_posture"]);
-            if (ik["qd_max"])     ik_cfg.qd_max    = yamlToVector<7>(ik["qd_max"]);
-            if (ik["t_brake"])    ik_cfg.T_brake   = ik["t_brake"].as<double>();
-            if (ik["a_max"])      ik_cfg.a_max     = ik["a_max"].as<double>();
-            if (ik["gamma"])      ik_cfg.gamma     = ik["gamma"].as<double>();
-            if (ik["wtask"])      ik_cfg.Wtask     = yamlToVector<6>(ik["wtask"]);
-        }
-        motion_gen_.setIkConfig(ik_cfg);
-    }
-
     if (device_config["gripper"]) {
         const auto& gripper_cfg = device_config["gripper"];
         if (gripper_cfg["grasp_confirm_tolerance_m"])
@@ -466,7 +400,7 @@ void ArmControl::start(){
             auto J = model->zeroJacobian(franka::Frame::kEndEffector, rs);
             return Eigen::Map<Matrix6x7>(J.data());
         };
-        posture_.init(posture_cfg_, q_soft_min_, q_soft_max_, q0_, T_base_.rotation(), T_base_.translation(), std::move(kin));
+        posture_.init(posture_cfg_, q_soft_min_, q_soft_max_, q0_, T_base_.rotation(), std::move(kin));
         if (posture_cfg_.enabled && !posture_.enabled())
             std::cout << "[WARN] " << name_ << ": posture optimizer failed to initialise at q0 - "
                          "falling back to q0 hold." << std::endl;
@@ -535,11 +469,6 @@ ArmLogEntry ArmControl::buildArmLogEntry(const franka::RobotState& rs,
             // Joint-space plan only; there is no Cartesian target to report.
             q_target = motion_gen_.getCurrentJoint();
         }
-        else if (s == SysState::ENGAGED && control_mode_ == ControlMode::JOINT_IK) {
-            q_target  = motion_gen_.getJointReference();
-            T_target  = motion_gen_.getCartesianGoal().matrix();
-            cmd_valid = 1;
-        }
         else if (s == SysState::ENGAGED || s == SysState::AWAITING) {
             T_target  = motion_gen_.getCurrentCartesian().matrix();
             cmd_valid = 1;
@@ -590,7 +519,6 @@ ArmLogEntry ArmControl::buildArmLogEntry(const franka::RobotState& rs,
         e.posture_cost   = posture_snap_.cost;
         e.posture_margin = posture_snap_.margin;
         e.posture_swivel = posture_snap_.swivel;
-        e.posture_obstacle_d = std::isfinite(posture_snap_.obstacle_dist) ? posture_snap_.obstacle_dist : -1.0;
     } else {
         Eigen::Map<Vector7>(e.q_null_ref.data()) = q0_;
     }
@@ -684,9 +612,7 @@ void ArmControl::runStateHandler(){
                     q_meas = Eigen::Map<const Vector7>(current_state.q.data());
                 }
                 if (q_meas.allFinite() && q_meas.norm() > 1e-9) {
-                    Vector7 q_ref = posture_.update(q_meas, dt_state);
-                    if (control_mode_ == ControlMode::JOINT_IK)
-                        motion_gen_.setIkPosture(q_ref);
+                    posture_.update(q_meas, dt_state);
                 }
             }
         }
@@ -712,27 +638,12 @@ void ArmControl::runStateHandler(){
             std::cout << "[INFO]: " << name_ << " idle hold latched." << std::endl;
         }
 
-        // ENGAGED entry: seed IK to current robot state
-        else if (state_ == SysState::ENGAGED && prev_state != SysState::ENGAGED
-                 && control_mode_ == ControlMode::JOINT_IK) {
-            franka::RobotState rs;
-            {
-                std::lock_guard<std::mutex> lock(state_mtx);
-                rs = current_state;
-            }
-            Vector7 q_seed = Eigen::Map<const Vector7>(rs.q.data());
-            Eigen::Isometry3d T_ee(Eigen::Map<const Eigen::Matrix4d>(rs.O_T_EE.data()));
-            motion_gen_.seedJointReference(q_seed);
-            motion_gen_.setCartesianGoal(T_ee);
-            has_planned_target_ = false;
-        }
-
         // ENGAGED tick
         else if (state_ == SysState::ENGAGED) {
             if (has_cmd || has_cmd_abs) {
                 applyOperatorCommand(cmd, cmd_abs, has_cmd, has_cmd_abs, prev_cmd_quat_);
 
-            } else if (control_mode_ == ControlMode::CARTESIAN_IMPEDANCE) {
+            } else {
                 Eigen::Isometry3d T_current_target = motion_gen_.getCurrentCartesian();
                 Eigen::Isometry3d T_filtered = T_current_target;
                 applySelfCollisionFilter(T_filtered);
@@ -742,30 +653,6 @@ void ArmControl::runStateHandler(){
                     motion_gen_.planCartesian(motion_gen_.getCurrentCartesian(), T_filtered, ProfileType::LINEAR);
                     target_pose_ = T_base_ * T_filtered;
                 }
-            }
-
-            if (control_mode_ == ControlMode::JOINT_IK) {
-                franka::RobotState rs;
-                {
-                    std::lock_guard<std::mutex> lock(state_mtx);
-                    rs = current_state;
-                }
-                Vector7 q_ref = motion_gen_.getJointReference();
-                franka::RobotState rs_ref = rs;
-                Eigen::Map<Vector7>(rs_ref.q.data()) = q_ref;
-
-                auto J_array = model->zeroJacobian(franka::Frame::kEndEffector, rs_ref);
-                Matrix6x7 J  = Eigen::Map<Matrix6x7>(J_array.data());
-
-                std::array<double, 16> pose_arr;
-#ifdef WITH_FRANKA
-                pose_arr = model->pose(franka::Frame::kEndEffector, rs_ref.q, rs_ref.F_T_EE, rs_ref.EE_T_K);
-#else
-                pose_arr = model->EEPose(rs_ref.q);
-#endif
-                Eigen::Isometry3d x_ref(Eigen::Map<const Eigen::Matrix4d>(pose_arr.data()));
-
-                motion_gen_.stepIk(q_ref, J, x_ref, dt_state);
             }
         }
 
@@ -924,10 +811,7 @@ void ArmControl::applyOperatorCommand(const ArmCommandMsg& cmd, const ArmCommand
     applySelfCollisionFilter(T_target);
     validateTargetPose(T_target);
 
-    if (control_mode_ == ControlMode::JOINT_IK) {
-        // IK goal, frozen when commands stop
-        motion_gen_.setCartesianGoal(T_target);
-    } else if (!has_planned_target_ || !targetsEqual(T_target, last_planned_target_)) {
+    if (!has_planned_target_ || !targetsEqual(T_target, last_planned_target_)) {
         motion_gen_.setCommandInterval(last_cmd_dt_);
         motion_gen_.planCartesian(motion_gen_.getCurrentCartesian(), T_target, ProfileType::LINEAR);
         last_planned_target_ = T_target;
@@ -1164,10 +1048,7 @@ void ArmControl::runControlHandler(){
                     break;
 
                 case SysState::ENGAGED:
-                    if (control_mode_ == ControlMode::JOINT_IK)
-                        ctrl_torque = jointImpedanceControl(robot_state);
-                    else
-                        ctrl_torque = cartesianImpedanceControl(robot_state);
+                    ctrl_torque = cartesianImpedanceControl(robot_state);
                     break;
 
                 default:
@@ -1229,12 +1110,7 @@ void ArmControl::runControlHandler(){
                 break;
             default:
                 // AWAITING / ENGAGED / PAUSED: hold the measured pose.
-                if (control_mode_ == ControlMode::JOINT_IK) {
-                    motion_gen_.seedJointReference(q);
-                    motion_gen_.setCartesianGoal(T_ee);
-                } else {
-                    motion_gen_.planCartesian(T_ee, T_ee);
-                }
+                motion_gen_.planCartesian(T_ee, T_ee);
                 posture_.reset(q);
                 break;
         }
@@ -1367,15 +1243,8 @@ Vector7 ArmControl::jointImpedanceControl(const franka::RobotState& rs) {
     Eigen::Map<const Vector7> dq(rs.dq.data());
 
 
-    Vector7 q_target;
-    Vector7 dq_ff = Vector7::Zero();   // velocity feedforward
-    if (control_mode_ == ControlMode::JOINT_IK &&
-        (state_ == SysState::ENGAGED || state_ == SysState::AWAITING)) {
-        q_target = motion_gen_.getJointReference();
-        dq_ff = motion_gen_.getVelocityReference();
-    } else {
-        q_target = motion_gen_.getCurrentJoint();
-    }
+    Vector7 q_target = motion_gen_.getCurrentJoint();
+    Vector7 dq_ff = Vector7::Zero();
 
     Vector7 e  = q_target - q;
     Vector7 de = dq_ff - dq;   // velocity error: feedforward ref minus actual
@@ -1831,7 +1700,6 @@ void ArmControl::latchOriginForEngage(SysState from) {
     Eigen::Isometry3d T_hold;
     // Measured pose after joint plans (homing/recovery), the Cartesian buffer is stale there.
     const bool from_measured = (from == SysState::PAUSED)
-                            || (control_mode_ == ControlMode::JOINT_IK)
                             || !motion_gen_.isCartesianSpace();
     if (from_measured) {
         std::lock_guard<std::mutex> lock(state_mtx);
@@ -1841,10 +1709,7 @@ void ArmControl::latchOriginForEngage(SysState from) {
     }
     if (!T_hold.matrix().allFinite() || T_hold.translation().norm() < 1e-9) return;
 
-    if (control_mode_ == ControlMode::JOINT_IK)
-        motion_gen_.setCartesianGoal(T_hold);
-    else
-        motion_gen_.planCartesian(T_hold, T_hold);
+    motion_gen_.planCartesian(T_hold, T_hold);
     {
         std::lock_guard<std::mutex> lock(state_mtx);
         T_origin_ = T_hold;

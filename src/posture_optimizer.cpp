@@ -20,15 +20,13 @@ Eigen::Matrix<double, 6, 1> poseError(const Eigen::Isometry3d& x, const Eigen::I
 }  // namespace
 
 void PostureOptimizer::init(const PostureConfig& cfg, const Vector7& q_min, const Vector7& q_max,
-                            const Vector7& q0, const Eigen::Matrix3d& R_base, const Eigen::Vector3d& p_base,
-                            PostureKinematics kin) {
+                            const Vector7& q0, const Eigen::Matrix3d& R_base, PostureKinematics kin) {
     cfg_    = cfg;
     if (cfg_.samples < 3) cfg_.samples = 3;
     if (cfg_.samples % 2 == 0) ++cfg_.samples;
     q_min_  = q_min;
     q_max_  = q_max;
     R_base_ = R_base;
-    p_base_ = p_base;
     g_base_ = R_base.transpose() * Eigen::Vector3d(0, 0, -1);
     Eigen::Vector3d side_world(cfg_.side_dir[0], cfg_.side_dir[1], cfg_.side_dir[2]);
     have_side_ = cfg_.k_side > 0.0 && side_world.norm() > 1e-6;
@@ -122,30 +120,6 @@ double PostureOptimizer::jointMargin(const Vector7& q) const {
     return m;
 }
 
-double PostureOptimizer::obstacleDistance(const Vector7& q) const {
-    double d = std::numeric_limits<double>::infinity();
-    if (cfg_.arm_spheres.empty() || cfg_.obstacles.empty()) return d;
-    std::array<Eigen::Isometry3d, 10> T;
-    std::array<bool, 10> have{};
-    for (const auto& s : cfg_.arm_spheres) {
-        const int i = static_cast<int>(s.frame);
-        if (!have[i]) {
-            T[i] = kin_.pose(s.frame, q);
-            have[i] = true;
-        }
-        const Eigen::Vector3d c = R_base_ * (T[i] * s.p) + p_base_;
-        for (const auto& b : cfg_.obstacles)
-            d = std::min(d, (c - c.cwiseMax(b.lo).cwiseMin(b.hi)).norm() - s.r);
-    }
-    return d;
-}
-
-double PostureOptimizer::obstacleCost(double d) const {
-    if (cfg_.k_obstacle <= 0.0 || cfg_.obstacle_d_safe <= 0.0 || !(d < cfg_.obstacle_d_safe)) return 0.0;
-    const double x = (cfg_.obstacle_d_safe - d) / cfg_.obstacle_d_safe;
-    return cfg_.k_obstacle * x * x;
-}
-
 double PostureOptimizer::sigmaMin(const Matrix6x7& J) {
     Eigen::JacobiSVD<Matrix6x7> svd(J);
     return svd.singularValues()(5);
@@ -187,7 +161,7 @@ Vector7 PostureOptimizer::update(const Vector7& q, double dt) {
     have_v_prev_ = true;
     Eigen::Isometry3d x_ref = kin_.pose(franka::Frame::kEndEffector, q);
 
-    std::vector<double>  s(n), cst(n), mrg(n), sig(n), def_m(n), def_s(n), def_o(n), od(n), sd(n, 0.0);
+    std::vector<double>  s(n), cst(n), mrg(n), sig(n), def_m(n), def_s(n), sd(n, 0.0);
     std::vector<bool>    feas(n);
     std::vector<Vector7> qs(n);
     double phi_now = 0.0, phi_target = 0.0;
@@ -200,12 +174,10 @@ Vector7 PostureOptimizer::update(const Vector7& q, double dt) {
         sig[k]  = (k == c) ? svd0.singularValues()(5) : sigmaMin(kin_.jacobian(qs[k]));
         def_m[k] = std::max(cfg_.margin_rad - mrg[k], 0.0) / cfg_.margin_rad;
         def_s[k] = cfg_.sigma_floor > 0.0 ? std::max(cfg_.sigma_floor - sig[k], 0.0) / cfg_.sigma_floor : 0.0;
-        od[k]    = obstacleDistance(qs[k]);
-        def_o[k] = std::max(cfg_.obstacle_d_min - od[k], 0.0) / std::max(cfg_.obstacle_d_safe, 1e-3);
-        feas[k]  = g.ok && def_m[k] <= 0.0 && def_s[k] <= 0.0 && def_o[k] <= 0.0;
+        feas[k]  = g.ok && def_m[k] <= 0.0 && def_s[k] <= 0.0;
         if (g.ok) {
             double phi_t = swivelTarget(g);
-            cst[k] = cost(g, phi_t) + obstacleCost(od[k]);
+            cst[k] = cost(g, phi_t);
             sd[k]  = sideCost(g);
             if (k == c) {
                 phi_now    = std::atan2(g.e.dot(g.t), g.e.dot(g.r));
@@ -236,10 +208,7 @@ Vector7 PostureOptimizer::update(const Vector7& q, double dt) {
         }
         s_opt = std::clamp(s_opt, s[lo], s[hi]);
     } else {
-        std::vector<double> def(n);
-        const bool limits_or_obstacle = def_m[c] > 0.0 || def_o[c] > 0.0;
-        for (int k = 0; k < n; ++k)
-            def[k] = limits_or_obstacle ? 2.0 * def_m[k] + def_o[k] : def_s[k];
+        const std::vector<double>& def = (def_m[c] > 0.0) ? def_m : def_s;
         int most = c;
         for (int k = 0; k < n; ++k) {
             if (def[k] < def[most] - 1e-9 ||
@@ -276,6 +245,5 @@ Vector7 PostureOptimizer::update(const Vector7& q, double dt) {
     snap_.feasible      = feas[best];
     snap_.swivel        = phi_now;
     snap_.swivel_target = phi_target;
-    snap_.obstacle_dist = od[best];
     return q_ref;
 }

@@ -24,12 +24,6 @@
 
 class Simulation;
 
-// Per-arm control mode, config key "control_mode".
-enum class ControlMode {
-    CARTESIAN_IMPEDANCE,
-    JOINT_IK              // resolved-rate IK -> joint impedance on q_ref
-};
-
 class ArmControl{
 public:
     ArmControl(const YAML::Node& device_config, const std::string& session_id);
@@ -173,7 +167,6 @@ private:
     std::chrono::steady_clock::time_point grasp_lost_latch_until_;
     std::atomic<GraspState> grasp_state_{GraspState::OPEN};
 
-    ControlMode control_mode_ = ControlMode::CARTESIAN_IMPEDANCE;
     double state_rate_hz_{200.0};
 
     std::mutex              cmd_wake_mtx_;

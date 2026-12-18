@@ -138,21 +138,6 @@ devices:
       joint_limit_buffer: 0.25
       joint_limit_torque_frac: 0.40
 
-    control_mode: cartesian_impedance   # or: joint_ik
-    ik:
-      kp_p:       [12.0, 12.0, 12.0]
-      kp_o:       3
-      v_lin_max:  0.8
-      v_ang_max:  0.8
-      lambda:     0.01
-      mu:         0.01
-      kp_posture: [2, 2, 2, 2, 2, 2, 2]
-      qd_max:     [2.0, 2.0, 2.0, 2.0, 2.4, 2.4, 2.4]
-      t_brake:    0.10
-      a_max:      15.0
-      gamma:      0.05
-      wtask:      [1, 1, 1, 1, 1, 1]
-
   - name: hand_left
     type: gripper
     enabled: True
